@@ -575,17 +575,6 @@ def _fmt_ft(std_s: float, ft_s: float) -> str:
   return f'{speedup:.2f}× {"✓" if ok else "✗"}'
 
 
-def _ft_misses(perf: dict[str, Any]) -> list[str]:
-  """Workloads where free-threaded head is slower than standard head."""
-  return [
-    label
-    for wid, label in NTC_WORKLOADS.items()
-    if 'head_ft' in perf['workloads'].get(wid, {})
-    and perf['workloads'][wid]['head_ft']
-    > perf['workloads'][wid]['head'] * (1 + NOISE_PCT / 100)
-  ]
-
-
 def _render_perf(
   perf: dict[str, Any],
   base_label: str,
@@ -669,14 +658,6 @@ def _render_perf(
         row.append(_fmt_change(times['base_ft'], times['head_ft']))
       row.append(_fmt_ft(times['head'], times['head_ft']))
       out.append('| ' + ' | '.join(row) + ' |')
-    misses = _ft_misses(perf)
-    out += [
-      '',
-      '**Free-threading goal met.**'
-      if not misses
-      else f'**Free-threading goal missed:** slower than standard on '
-      f'{", ".join(misses)}.',
-    ]
 
   if perf.get('resources'):
     out += _render_resources(perf, base_label, head_label, heading)

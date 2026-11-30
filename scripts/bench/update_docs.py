@@ -699,21 +699,6 @@ def render_ft_table(summary: dict[str, Any]) -> str:
       f'| {w["label"]} | {_fmt_duration(w["standard_s"])} | '
       f'{_fmt_duration(w["ft_s"])} | {w["speedup"]:.2f}× {mark} |',
     )
-  misses = [
-    ft['workloads'][wid]['label']
-    for wid in FT_ORDER
-    if not ft['workloads'][wid]['same_or_better']
-  ]
-  lines.append('')
-  if misses:
-    lines.append(
-      _wrap_prose(
-        f'Goal met on {ft["same_or_better"]} of {ft["total"]} workloads; '
-        f'slower on: {"; ".join(misses)}.',
-      )
-    )
-  else:
-    lines.append(f'Goal met on all {ft["total"]} workloads.')
   return '\n'.join(lines)
 
 

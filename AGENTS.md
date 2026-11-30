@@ -36,7 +36,7 @@ wall time, CPU time, peak memory, free-threaded vs standard, and coverage.
   the same report CI posts on pull requests (`scripts/impact.py`)
 - `make gate ARGS='--base main'`: benchmark gate, pass/fail checks of the
   performance goals on release builds (`scripts/bench/gate.py`; floors and
-  known shortfalls are documented there). CI runs it on the PR's perf
+  the measurements behind them are documented there). CI runs it on the PR's perf
   results. `--record` keeps the run in `scripts/bench/results/`
 - `make upstream`: the upstream repros (`upstream/`), textfsm 2.1.1 vs main
   vs textfsm2, for every case where upstream's versions disagree

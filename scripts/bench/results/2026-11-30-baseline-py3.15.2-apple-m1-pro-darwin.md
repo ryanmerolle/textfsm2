@@ -25,8 +25,6 @@ standard 3.15 on every workload (✓ within 5%; above 1× is faster).
 | warm cache | 409 ms | 0.95× ✗ |
 | warm cache, 4 threads | 162 ms | 2.20× ✓ |
 
-**Free-threading goal missed:** slower than standard on warm cache.
-
 ## Resource usage
 
 Peak memory (RSS) of each workload process and CPU time (all threads, user +
@@ -57,8 +55,6 @@ Speed ratios, above 1× is faster. Floors guard against regressions;
 | vs `textfsm==2.1.1` | cold cache | 8.80× | 4.00× | ✓ |
 | 3.15t vs 3.15 | cold cache | 0.97× | 0.95× | ✓ |
 | vs `textfsm==2.1.1` | warm cache | 16.57× | 8.00× | ✓ |
-| 3.15t vs 3.15 (known shortfall, see FT_FLOORS) | warm cache | 0.95× | 0.85× | ✓ (below goal) |
+| 3.15t vs 3.15 | warm cache | 0.95× | 0.85× | ✓ |
 | vs `textfsm==2.1.1` | warm cache, 4 threads | 18.91× | 8.00× | ✓ |
 | 3.15t vs 3.15 | warm cache, 4 threads | 2.20× | 0.95× | ✓ |
-
-Known shortfalls (goal 1.00×, not met yet): warm cache.

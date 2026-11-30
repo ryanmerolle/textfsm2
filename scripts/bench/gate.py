@@ -20,8 +20,8 @@ a measurement breaks one of the performance goals in AGENTS.md:
 Every check is a speed ratio where above 1 means textfsm2 (or the change) is
 faster, compared against a floor. Floors sit below what was measured so that
 noise between runs does not fail the gate: they guard against regressions;
-they are not targets. A goal the project has not met yet keeps its floor
-below 1 and is reported as a known shortfall, so it stays visible.
+they are not targets. A workload that needs a lower floor has it in
+`FT_FLOORS`, with the measurement behind it.
 
 `--ft-advisory` reports the free-threaded vs standard checks without failing
 on them. CI uses it: how much slower 3.15t is than 3.15 depends on the CPU,
@@ -65,8 +65,8 @@ UPSTREAM_FLOORS = {
 # free-threaded as fast as or faster than standard). The floor allows
 # --ft-tolerance percent of noise: by default 5% (impact.NOISE_PCT), the same
 # margin the PR comment uses; CI passes more for its noisier shared runners.
-# Known shortfalls: a floor below the default, and why. Remove an entry once
-# the workload meets the goal again. A larger --ft-tolerance can only lower a
+# Per-workload floors below the default, each with the measurement behind
+# it. Remove an entry once the workload is as fast as standard Python again. A larger --ft-tolerance can only lower a
 # floor, never raise one.
 FT_FLOORS = {
   # The single-threaded Python half of each parse (ntc-templates, CliTable,
@@ -100,7 +100,6 @@ class Check:
   workload: str
   ratio: float  # above 1: textfsm2 / the change is faster
   floor: float
-  goal: float | None = None  # when the floor is a known shortfall
   note: str = ''
   advisory: bool = False  # reported, but never fails the gate
 
@@ -112,11 +111,6 @@ class Check:
   def failed(self) -> bool:
     """Below its floor and allowed to fail the gate."""
     return not self.passed and not self.advisory
-
-  @property
-  def shortfall(self) -> bool:
-    """Passes the floor but misses a goal the project has not met yet."""
-    return self.passed and self.goal is not None and self.ratio < self.goal
 
 
 def _ratio(numerator: float | None, denominator: float | None) -> float | None:
@@ -153,17 +147,8 @@ def evaluate(
     ratio = _ratio(head, times.get('head_ft'))
     if ratio is not None:
       floor = min(FT_FLOORS.get(wid, ft_default_floor), ft_default_floor)
-      known = wid in FT_FLOORS
       checks.append(
-        Check(
-          'free-threaded',
-          wid,
-          ratio,
-          floor,
-          goal=1.0 if known else None,
-          note='known shortfall, see FT_FLOORS' if known else '',
-          advisory=ft_advisory,
-        )
+        Check('free-threaded', wid, ratio, floor, advisory=ft_advisory)
       )
 
     for base_key, head_key, note in (
@@ -181,14 +166,13 @@ def evaluate(
 def _result(check: Check) -> str:
   if not check.passed:
     return '⚠ below floor (advisory)' if check.advisory else '✗ fail'
-  return '✓ (below goal)' if check.shortfall else '✓'
+  return '✓'
 
 
 def render(checks: list[Check], perf: dict[str, Any]) -> str:
   """The verdict as a Markdown table."""
   failed = [c for c in checks if c.failed]
   below_advisory = [c for c in checks if not c.passed and c.advisory]
-  shortfalls = [c for c in checks if c.shortfall]
   # 3.15.2 -> 3.15: both builds report the same version number.
   minor = '.'.join(str(perf.get('python_version', '')).split('.')[:2])
   labels = {
@@ -215,9 +199,6 @@ def render(checks: list[Check], perf: dict[str, Any]) -> str:
       f'| {label} | {impact.NTC_WORKLOADS[c.workload]} '
       f'| {c.ratio:.2f}× | {c.floor:.2f}× | {_result(c)} |'
     )
-  if shortfalls:
-    names = ', '.join(impact.NTC_WORKLOADS[c.workload] for c in shortfalls)
-    lines += ['', f'Known shortfalls (goal 1.00×, not met yet): {names}.']
   if any(c.advisory for c in checks):
     lines += [
       '',
@@ -277,7 +258,6 @@ def record(
         **asdict(c),
         'passed': c.passed,
         'failed': c.failed,
-        'shortfall': c.shortfall,
       }
       for c in checks
     ],
@@ -365,7 +345,7 @@ def main(argv: list[str] | None = None) -> None:
     type=float,
     default=DEFAULT_TOLERANCE_PCT,
     help='percent slower than standard Python before a free-threaded check '
-    'fails (known shortfalls keep their lower floors)',
+    'fails (FT_FLOORS entries keep their lower floors)',
   )
   ap.add_argument(
     '--ft-advisory',

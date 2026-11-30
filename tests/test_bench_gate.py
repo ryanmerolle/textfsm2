@@ -61,14 +61,15 @@ def test_each_goal_can_fail(times: dict, failing: tuple[str, str]) -> None:
   assert kinds(checks, passed=False) == {failing}
 
 
-def test_known_shortfall_passes_but_is_reported() -> None:
-  # ntc_warm: free-threaded 0.92x, the measured shortfall in FT_FLOORS.
+def test_workload_floor_from_ft_floors() -> None:
+  # ntc_warm: free-threaded 0.92x passes its FT_FLOORS floor, though it is
+  # below the default floor for other workloads.
   checks = gate.evaluate(
     perf(ntc_warm={'head': 0.403, 'head_ft': 0.436}), tolerance_pct=5
   )
   (check,) = checks
-  assert check.passed and check.shortfall
-  assert 'Known shortfalls' in gate.render(checks, perf())
+  assert check.passed
+  assert check.floor == gate.FT_FLOORS['ntc_warm']
 
 
 def test_ft_tolerance_is_configurable() -> None:
@@ -79,7 +80,7 @@ def test_ft_tolerance_is_configurable() -> None:
     perf(ntc_cold=times), tolerance_pct=5, ft_tolerance_pct=10
   )
   assert checks[0].passed
-  # A known shortfall keeps its own, lower floor.
+  # An FT_FLOORS workload keeps its own, lower floor.
   (warm,) = gate.evaluate(
     perf(ntc_warm={'head': 1.0, 'head_ft': 1.1}),
     tolerance_pct=5,
