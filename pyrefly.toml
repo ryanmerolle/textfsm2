@@ -4,8 +4,7 @@ project-includes = [
     "**/*.ipynb",
 ]
 project-excludes = [
-    "textfsm/**",                # reference checkout (google/textfsm)
-    "ntc-templates/**",          # reference checkout (networktocode/ntc-templates)
+    "reference/**",              # reference checkouts (google/textfsm, ntc-templates)
     "tests/upstream_textfsm/**", # vendored verbatim from google/textfsm
     ".bench/**",
     "target/**",

@@ -19,11 +19,12 @@ uv run --no-sync prek install            # optional: run checks on every commit
 make refs                                # textfsm and ntc-templates submodules
 ```
 
-`make refs` checks out the reference submodules `textfsm/` (google/textfsm)
-and `ntc-templates/` at their pinned commits and installs `ntc-templates`
-into your environment. Dependabot proposes newer upstream commits once a
-month. `make sync` keeps the `ntc-templates` install across `uv sync`; after a
-bare `uv sync`, run `uv pip install --no-deps -e ./ntc-templates` again.
+`make refs` checks out the reference submodules `reference/textfsm/`
+(google/textfsm) and `reference/ntc-templates/` at their pinned commits and
+installs `ntc-templates` into your environment. Dependabot proposes newer
+upstream commits once a month. `make sync` keeps the `ntc-templates` install
+across `uv sync`; after a bare `uv sync`, run
+`uv pip install --no-deps -e ./reference/ntc-templates` again.
 
 Use `make sync` rather than a bare `uv sync` to create `.venv`: it asks for the
 standard build of the Python in `.python-version` (`3.15+gil`). A bare `3.15`

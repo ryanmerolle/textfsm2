@@ -51,7 +51,7 @@ jobs:
           echo "$files"
           code=false
           docs=false
-          if grep -qE '^(src/|python/|tests/|scripts/|upstream/|\.cargo/|deny\.toml$|zensical\.toml$|Cargo\.(toml|lock)$|pyproject\.toml$|uv\.lock$|rust-toolchain\.toml$|\.python-version$|textfsm$|ntc-templates$|\.gitmodules$|\.github/workflows/(ci|pr-comment)\.yaml$)' <<< "$files"; then
+          if grep -qE '^(src/|python/|tests/|scripts/|upstream/|\.cargo/|deny\.toml$|zensical\.toml$|Cargo\.(toml|lock)$|pyproject\.toml$|uv\.lock$|rust-toolchain\.toml$|\.python-version$|reference/|\.gitmodules$|\.github/workflows/(ci|pr-comment)\.yaml$)' <<< "$files"; then
             code=true
           fi
           if grep -qE '^(docs/|zensical\.toml$|[^/]+\.md$|\.github/workflows/(ci|docs)\.yaml$)' <<< "$files"; then
@@ -174,8 +174,8 @@ jobs:
         run: |
           if [[ "$PYTHON" == *t ]]; then
             # ntc-templates too, for the threaded parse_output test.
-            git submodule update --init --depth 1 ntc-templates
-            uv pip install --no-deps -e ./ntc-templates
+            git submodule update --init --depth 1 reference/ntc-templates
+            uv pip install --no-deps -e ./reference/ntc-templates
             uv run --no-sync pytest -q -p gilguard
           else
             uv run --no-sync pytest -q
@@ -204,10 +204,10 @@ jobs:
       - name: Install
         run: |
           uv sync --no-default-groups --group test --group reference
-          uv pip install --no-deps -e ./ntc-templates
+          uv pip install --no-deps -e ./reference/ntc-templates
       - name: ntc-templates suite
         run: >
-          cd ntc-templates && ../.venv/bin/python -c
+          cd reference/ntc-templates && ../../.venv/bin/python -c
           "import textfsm2, pytest, sys; textfsm2.alias_textfsm(); sys.exit(pytest.main(sys.argv[1:]))"
           -q tests
       - name: Rust/Python consistency over all ntc templates
@@ -216,9 +216,9 @@ jobs:
       # Results do not depend on the number of workers.
       - name: Differential test against google/textfsm
         run: >
-          .venv/bin/python -P tests/differential.py --ref textfsm/textfsm/parser.py
-          --skip-nonparticipating --templates ntc-templates/ntc_templates/templates
-          --inputs ntc-templates/tests --cross 2 --fuzz 1 --jobs 0
+          .venv/bin/python -P tests/differential.py --ref reference/textfsm/textfsm/parser.py
+          --skip-nonparticipating --templates reference/ntc-templates/ntc_templates/templates
+          --inputs reference/ntc-templates/tests --cross 2 --fuzz 1 --jobs 0
 
   coverage:
     name: coverage (base vs PR)
@@ -245,7 +245,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          git submodule update --init --depth 1 ntc-templates
+          git submodule update --init --depth 1 reference/ntc-templates
           uv sync --no-install-project --no-default-groups --group bench
           git worktree add --detach "$RUNNER_TEMP/base" "$BASE_SHA"
       # Runs the Python tests and `cargo test --lib` with instrumentation.
@@ -287,7 +287,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          git submodule update --init --depth 1 ntc-templates
+          git submodule update --init --depth 1 reference/ntc-templates
           uv sync --no-install-project --no-default-groups --group bench
           git worktree add --detach "$RUNNER_TEMP/base" "$BASE_SHA"
       # Release builds of base and PR, timed in interleaved rounds on the same

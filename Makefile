@@ -34,7 +34,7 @@ sync: ## Build the extension (editable profile) and install dev tools
 	@# rebuild it for this platform (seconds, the build is incremental).
 	uv sync --python $(STD_PYTHON) --group dev --reinstall-package textfsm2
 	@# `uv sync` removes the editable ntc-templates install; restore it.
-	@if [ -f ntc-templates/pyproject.toml ]; then uv pip install -q --no-deps -e ./ntc-templates; fi
+	@if [ -f reference/ntc-templates/pyproject.toml ]; then uv pip install -q --no-deps -e ./reference/ntc-templates; fi
 
 .PHONY: hooks
 hooks: ## Install the prek git hooks
@@ -43,7 +43,7 @@ hooks: ## Install the prek git hooks
 .PHONY: refs
 refs: ## Check out the pinned textfsm and ntc-templates submodules
 	git submodule update --init --depth 1
-	uv pip install -q --no-deps -e ./ntc-templates
+	uv pip install -q --no-deps -e ./reference/ntc-templates
 
 ##@ Test
 
@@ -65,7 +65,7 @@ FT_PYTHON := $(shell cat .python-version)t
 .PHONY: test-ft
 test-ft: ## Run the tests on free-threaded Python (3.15t) under gilguard, as CI does
 	UV_PROJECT_ENVIRONMENT=$(FT_ENV) uv sync -q --python $(FT_PYTHON) --no-default-groups --group test
-	@if [ -f ntc-templates/pyproject.toml ]; then VIRTUAL_ENV=$(FT_ENV) uv pip install -q --no-deps -e ./ntc-templates; fi
+	@if [ -f reference/ntc-templates/pyproject.toml ]; then VIRTUAL_ENV=$(FT_ENV) uv pip install -q --no-deps -e ./reference/ntc-templates; fi
 	UV_PROJECT_ENVIRONMENT=$(FT_ENV) uv run --no-sync pytest -q -p gilguard $(ARGS)
 
 .PHONY: test-rust
@@ -77,8 +77,8 @@ fuzz: ## Run a longer regex-translation fuzz (SEEDS=400)
 	TEXTFSM_FUZZ_SEEDS=$(or $(SEEDS),400) $(UV_RUN) pytest tests/test_regex_fuzz.py $(ARGS)
 
 # pytest with `import textfsm` redirected to textfsm2, for suites written
-# against textfsm. Run from a submodule directory, hence the ../.
-ALIASED_PYTEST := ../$(PY) -c "import textfsm2, pytest, sys; textfsm2.alias_textfsm(); sys.exit(pytest.main(sys.argv[1:]))"
+# against textfsm. Run from a submodule directory, hence the absolute path.
+ALIASED_PYTEST := $(CURDIR)/$(PY) -c "import textfsm2, pytest, sys; textfsm2.alias_textfsm(); sys.exit(pytest.main(sys.argv[1:]))"
 # textfsm's tests for google/textfsm#151, which textfsm2 does not follow by
 # default (docs/explanation/compatibility.md). The default-mode run leaves
 # them out; the opt-in run includes them and they must pass. Default-mode
@@ -86,20 +86,20 @@ ALIASED_PYTEST := ../$(PY) -c "import textfsm2, pytest, sys; textfsm2.alias_text
 # upstream/repros/issue_151_nonparticipating_group.py. The IDs are relative
 # to the repository root: pytest takes its rootdir from our pyproject.toml.
 ISSUE_151_TESTS := \
-	textfsm/tests/textfsm_test.py::UnitTestFSM::testAlternationWithoutValueGroup \
-	textfsm/tests/textfsm_test.py::UnitTestFSM::testFilldownAlternationWithoutValueGroup
+	reference/textfsm/tests/textfsm_test.py::UnitTestFSM::testAlternationWithoutValueGroup \
+	reference/textfsm/tests/textfsm_test.py::UnitTestFSM::testFilldownAlternationWithoutValueGroup
 
 .PHONY: reference
 reference: refs ## Run the textfsm and ntc-templates reference suites
-	cd textfsm && $(ALIASED_PYTEST) -q --import-mode=importlib tests $(addprefix --deselect ,$(ISSUE_151_TESTS))
-	cd textfsm && TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=1 $(ALIASED_PYTEST) -q --import-mode=importlib tests
-	cd ntc-templates && $(ALIASED_PYTEST) -q tests
+	cd reference/textfsm && $(ALIASED_PYTEST) -q --import-mode=importlib tests $(addprefix --deselect ,$(ISSUE_151_TESTS))
+	cd reference/textfsm && TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=1 $(ALIASED_PYTEST) -q --import-mode=importlib tests
+	cd reference/ntc-templates && $(ALIASED_PYTEST) -q tests
 
 .PHONY: differential
 differential: refs ## Differential test against the reference implementation (one worker per CPU)
-	$(PY) -P tests/differential.py --ref textfsm/textfsm/parser.py \
-		--skip-nonparticipating --templates ntc-templates/ntc_templates/templates \
-		--inputs ntc-templates/tests --jobs 0 $(ARGS)
+	$(PY) -P tests/differential.py --ref reference/textfsm/textfsm/parser.py \
+		--skip-nonparticipating --templates reference/ntc-templates/ntc_templates/templates \
+		--inputs reference/ntc-templates/tests --jobs 0 $(ARGS)
 
 .PHONY: upstream
 upstream: refs ## Run the upstream repros against textfsm 2.1.1, main and textfsm2 (upstream/)
@@ -174,12 +174,12 @@ bench-docs: ## Run the benchmark suite and update the docs' benchmark sections
 
 .PHONY: gate
 gate: ## Measure release builds and run the benchmark gate (ARGS='--base main --record')
-	@[ -f ntc-templates/pyproject.toml ] || { echo "run 'make refs' first" >&2; exit 1; }
+	@[ -f reference/ntc-templates/pyproject.toml ] || { echo "run 'make refs' first" >&2; exit 1; }
 	$(UV_RUN) python scripts/bench/gate.py run $(ARGS)
 
 .PHONY: impact
 impact: ## Coverage and ntc-templates speed of this tree vs a ref (REF=main), as CI comments on PRs
-	@[ -f ntc-templates/pyproject.toml ] || { echo "run 'make refs' first" >&2; exit 1; }
+	@[ -f reference/ntc-templates/pyproject.toml ] || { echo "run 'make refs' first" >&2; exit 1; }
 	git worktree remove --force .bench/impact/base-tree 2>/dev/null || true
 	git worktree add --detach .bench/impact/base-tree $(or $(REF),main)
 	$(UV_RUN) python scripts/impact.py coverage --out .bench/impact/head-cov.json

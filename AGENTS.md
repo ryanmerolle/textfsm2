@@ -46,11 +46,11 @@ wall time, CPU time, peak memory, free-threaded vs standard, and coverage.
   (`scripts/check_sdist.py`; CI's `sdist` job). The sdist is an allowlist,
   `include` in Cargo.toml's `[package]`: new files stay out unless added there
 - `make release VERSION=X.Y.Z`: prepare a release (`scripts/release.py`)
-- `make refs`: check out the reference submodules `textfsm/` and
-  `ntc-templates/` (pinned commits, bumped monthly by Dependabot) and install
-  ntc-templates; needed for the reference suites, benchmarks and `make impact`.
-  `make sync` reinstalls ntc-templates after `uv sync`; after a bare
-  `uv sync`, run `uv pip install --no-deps -e ./ntc-templates`
+- `make refs`: check out the reference submodules `reference/textfsm/` and
+  `reference/ntc-templates/` (pinned commits, bumped monthly by Dependabot)
+  and install ntc-templates; needed for the reference suites, benchmarks and
+  `make impact`. `make sync` reinstalls ntc-templates after `uv sync`; after
+  a bare `uv sync`, run `uv pip install --no-deps -e ./reference/ntc-templates`
 
 ## Project layout notes
 

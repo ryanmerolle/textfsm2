@@ -25,12 +25,11 @@
   "files.watcherExclude": {
     "**/target/**": true,
     "**/.bench/**": true,
-    "**/ntc-templates/**": true
+    "**/reference/**": true
   },
   "search.exclude": {
     "**/target": true,
     "**/.bench": true,
-    "ntc-templates": true,
-    "textfsm": true
+    "reference": true
   }
 }

@@ -3,8 +3,7 @@
 line-length = 80
 indent-width = 2
 extend-exclude = [
-    "./textfsm",              # reference checkout (google/textfsm)
-    "./ntc-templates",        # reference checkout (networktocode/ntc-templates)
+    "./reference",            # reference checkouts (google/textfsm, ntc-templates)
     "tests/upstream_textfsm", # vendored verbatim from google/textfsm
     "./.bench",               # benchmark venvs and worktrees
 ]
@@ -19,7 +18,7 @@ extend-select = [
     "RET",
     "UP",
 ]
-exclude = ["tests/**"]
+exclude = ["reference/**"]
 
 [lint.per-file-ignores]
 # Upstream-derived: correctness rules only, no style churn.

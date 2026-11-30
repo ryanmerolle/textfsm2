@@ -1,8 +1,7 @@
 [files]
 extend-exclude = [
     # Reference checkouts.
-    "textfsm/**",
-    "ntc-templates/**",
+    "reference/**",
     # Vendored verbatim from google/textfsm.
     "tests/upstream_textfsm/**",
     # Upstream-derived modules: keep their text identical to google/textfsm
