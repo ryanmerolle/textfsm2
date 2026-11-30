@@ -96,10 +96,10 @@ reference: refs ## Run the textfsm and ntc-templates reference suites
 	cd ntc-templates && $(ALIASED_PYTEST) -q tests
 
 .PHONY: differential
-differential: refs ## Differential test against the reference implementation
+differential: refs ## Differential test against the reference implementation (one worker per CPU)
 	$(PY) -P tests/differential.py --ref textfsm/textfsm/parser.py \
 		--skip-nonparticipating --templates ntc-templates/ntc_templates/templates \
-		--inputs ntc-templates/tests $(ARGS)
+		--inputs ntc-templates/tests --jobs 0 $(ARGS)
 
 .PHONY: upstream
 upstream: refs ## Run the upstream repros against textfsm 2.1.1, main and textfsm2 (upstream/)

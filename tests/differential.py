@@ -8,18 +8,24 @@ state left behind.
 
 Usage:
   python tests/differential.py --ref PATH/TO/parser.py --templates DIR \
-      --inputs DIR [--skip-nonparticipating] [--cross N] [--seed S]
+      --inputs DIR [--skip-nonparticipating] [--cross N] [--seed S] [--jobs N]
+
+Templates are checked independently, each with its own random inputs seeded
+from --seed and the template's name, so --jobs N (worker processes; 0 = one
+per CPU) checks exactly the same combinations as a serial run.
 """
 
 import argparse
 import glob
 import importlib.util
 import io
+import multiprocessing
 import os
 import random
 import re
 import signal
 import sys
+from dataclasses import dataclass, field
 
 import textfsm2 as textfsm
 
@@ -160,6 +166,103 @@ def mutate_template(rng, text):
   return '\n'.join(lines)
 
 
+# Set once per process by _setup(): the reference module and the raw inputs.
+_STATE: dict = {}
+
+
+def _setup(args):
+  raws = sorted(glob.glob(os.path.join(args.inputs, '*', '*', '*.raw')))
+  raw_text = {}
+  for r in raws:
+    with open(r, encoding='utf-8') as f:
+      raw_text[r] = f.read()
+  _STATE.update(
+    args=args,
+    ref=load_reference(args.ref),
+    raws=raws,
+    raw_text=raw_text,
+    skip=True if args.skip_nonparticipating else None,
+  )
+
+
+def cases_for(path):
+  """The template variants and inputs checked for one template.
+
+  The random choices depend only on --seed and the template's name, never on
+  which templates were checked before it (or in which process).
+  """
+  args, raws, raw_text = _STATE['args'], _STATE['raws'], _STATE['raw_text']
+  with open(path, encoding='utf-8') as f:
+    tpl = f.read()
+  name = os.path.basename(path)[: -len('.textfsm')]
+  rng = random.Random(f'{args.seed}:{name}')
+  own = [
+    raw_text[r]
+    for r in raws
+    if name.endswith(os.path.basename(os.path.dirname(r)))
+  ]
+  own = own or [raw_text[r] for r in rng.sample(raws, 1)]
+  cross = [raw_text[r] for r in rng.sample(raws, args.cross)]
+  inputs = own[:3] + cross + [mutate_text(rng, t) for t in own[:2]]
+  # A variant without 'Error' actions so foreign input exercises deeper
+  # state-machine paths instead of aborting on the first unknown line.
+  no_error = re.sub(r'(?m)^(\s+\^.*?)\s->\s*Error.*$', r'\1', tpl)
+  variants = [tpl, no_error] + [
+    mutate_template(rng, tpl) for _ in range(args.fuzz)
+  ]
+  return variants, inputs
+
+
+@dataclass
+class Result:
+  """What checking one template found."""
+
+  checked: int = 0
+  failures: int = 0
+  known: int = 0
+  timeouts: int = 0
+  report: list[str] = field(default_factory=list)
+
+
+def check_template(path):
+  """Run every variant and scenario of one template on both implementations."""
+  args, ref, skip = _STATE['args'], _STATE['ref'], _STATE['skip']
+  variants, inputs = cases_for(path)
+  result = Result()
+  for vi, variant in enumerate(variants):
+    for scenario in ('parse', 'dicts', 'chunked', 'state'):
+      # Some templates backtrack catastrophically in CPython's re on
+      # foreign input (e.g. '^(\\s*-*)*\\s*$'); the reference would take
+      # minutes, so such combinations are skipped (sre checks signals).
+      signal.signal(signal.SIGALRM, _alarm)
+      signal.setitimer(signal.ITIMER_REAL, args.budget)
+      try:
+        a = run_one(ref, variant, inputs, scenario, skip)
+      except Deadline:
+        result.timeouts += 1
+        continue
+      finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+      b = run_one(textfsm, variant, inputs, scenario, skip)
+      result.checked += 1
+      if a != b and args.allow_known and known_divergence(variant):
+        result.known += 1
+        continue
+      if a != b:
+        result.failures += 1
+        result.report.append(
+          f'MISMATCH {path} variant={vi} scenario={scenario}'
+        )
+        for x, y in zip(a, b):
+          if x != y:
+            result.report.append(f'  ref : {repr(x)[:400]}')
+            result.report.append(f'  rust: {repr(y)[:400]}')
+            break
+        if len(a) != len(b):
+          result.report.append(f'  transcript lengths differ {len(a)} {len(b)}')
+  return result
+
+
 def main(argv=None):
   ap = argparse.ArgumentParser()
   ap.add_argument('--ref', required=True)
@@ -181,81 +284,48 @@ def main(argv=None):
     default=5.0,
     help='seconds allowed for the reference per combination',
   )
+  ap.add_argument(
+    '--jobs',
+    type=int,
+    default=1,
+    help='worker processes (0: one per CPU); results do not depend on it',
+  )
   args = ap.parse_args(argv)
-
-  ref = load_reference(args.ref)
-  rng = random.Random(args.seed)
-  skip = True if args.skip_nonparticipating else None
-
-  raws = sorted(glob.glob(os.path.join(args.inputs, '*', '*', '*.raw')))
-  raw_text = {}
-  for r in raws:
-    with open(r, encoding='utf-8') as f:
-      raw_text[r] = f.read()
-  by_template = {}
-  for r in raws:
-    by_template.setdefault(os.path.basename(os.path.dirname(r)), []).append(r)
 
   templates = sorted(glob.glob(os.path.join(args.templates, '*.textfsm')))
   if args.limit:
     templates = templates[: args.limit]
-  checked = failures = timeouts = known = 0
-  for path in templates:
-    with open(path, encoding='utf-8') as f:
-      tpl = f.read()
-    name = os.path.basename(path)[: -len('.textfsm')]
-    own = [
-      raw_text[r]
-      for r in raws
-      if name.endswith(os.path.basename(os.path.dirname(r)))
-    ]
-    own = own or [raw_text[r] for r in rng.sample(raws, 1)]
-    cross = [raw_text[r] for r in rng.sample(raws, args.cross)]
-    inputs = own[:3] + cross + [mutate_text(rng, t) for t in own[:2]]
-    # A variant without 'Error' actions so foreign input exercises deeper
-    # state-machine paths instead of aborting on the first unknown line.
-    no_error = re.sub(r'(?m)^(\s+\^.*?)\s->\s*Error.*$', r'\1', tpl)
-    variants = [tpl, no_error] + [
-      mutate_template(rng, tpl) for _ in range(args.fuzz)
-    ]
-    for vi, variant in enumerate(variants):
-      for scenario in ('parse', 'dicts', 'chunked', 'state'):
-        # Some templates backtrack catastrophically in CPython's re on
-        # foreign input (e.g. '^(\\s*-*)*\\s*$'); the reference would take
-        # minutes, so such combinations are skipped (sre checks signals).
-        signal.signal(signal.SIGALRM, _alarm)
-        signal.setitimer(signal.ITIMER_REAL, args.budget)
-        try:
-          a = run_one(ref, variant, inputs, scenario, skip)
-        except Deadline:
-          timeouts += 1
-          continue
-        finally:
-          signal.setitimer(signal.ITIMER_REAL, 0)
-        b = run_one(textfsm, variant, inputs, scenario, skip)
-        checked += 1
-        if a != b and args.allow_known and known_divergence(variant):
-          known += 1
-          continue
-        if a != b:
-          failures += 1
-          print(f'MISMATCH {path} variant={vi} scenario={scenario}')
-          for x, y in zip(a, b):
-            if x != y:
-              print('  ref :', repr(x)[:400])
-              print('  rust:', repr(y)[:400])
-              break
-          if len(a) != len(b):
-            print('  transcript lengths differ', len(a), len(b))
-          if failures > 20:
-            print('too many failures')
-            return 1
+  jobs = args.jobs or os.cpu_count() or 1
+
+  total = Result()
+  pool = None
+  if jobs > 1:
+    pool = multiprocessing.Pool(jobs, initializer=_setup, initargs=(args,))
+    # In template order, as each finishes, so reports read like a serial run.
+    results = pool.imap(check_template, templates)
+  else:
+    _setup(args)
+    results = map(check_template, templates)
+  try:
+    for result in results:
+      total.checked += result.checked
+      total.failures += result.failures
+      total.known += result.known
+      total.timeouts += result.timeouts
+      for line in result.report:
+        print(line)
+      if total.failures > 20:
+        print('too many failures')
+        return 1
+  finally:
+    if pool is not None:
+      pool.terminate()
   print(
-    f'checked {checked} template/scenario combinations, {failures} '
-    f'mismatches, {known} known divergences, {timeouts} skipped (reference '
-    'over budget)',
+    f'checked {total.checked} template/scenario combinations, '
+    f'{total.failures} mismatches, {total.known} known divergences, '
+    f'{total.timeouts} skipped (reference over budget)',
   )
-  return 1 if failures else 0
+  return 1 if total.failures else 0
 
 
 if __name__ == '__main__':

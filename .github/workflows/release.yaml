@@ -102,13 +102,13 @@ jobs:
             --skip-nonparticipating \
             --templates ntc-templates/ntc_templates/templates \
             --inputs ntc-templates/tests \
-            --seed "$SEED"
+            --seed "$SEED" --jobs 0
           .venv/bin/python -P tests/differential.py \
             --ref textfsm-2.1.1/textfsm/parser.py \
             --allow-known \
             --templates ntc-templates/ntc_templates/templates \
             --inputs ntc-templates/tests \
-            --seed "$SEED"
+            --seed "$SEED" --jobs 0
 
   wheels:
     name: wheel (${{ matrix.target }}, ${{ matrix.manylinux || matrix.os }})

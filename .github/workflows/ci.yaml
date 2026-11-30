@@ -212,11 +212,13 @@ jobs:
           -q tests
       - name: Rust/Python consistency over all ntc templates
         run: uv run --no-sync pytest -q -m '' tests/test_consistency.py  # incl. slow cases
+      # One worker per CPU (--jobs 0): the slowest step of the slowest job.
+      # Results do not depend on the number of workers.
       - name: Differential test against google/textfsm
         run: >
           .venv/bin/python -P tests/differential.py --ref textfsm/textfsm/parser.py
           --skip-nonparticipating --templates ntc-templates/ntc_templates/templates
-          --inputs ntc-templates/tests --cross 2 --fuzz 1
+          --inputs ntc-templates/tests --cross 2 --fuzz 1 --jobs 0
 
   coverage:
     name: coverage (base vs PR)
