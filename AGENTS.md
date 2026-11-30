@@ -86,12 +86,18 @@ wall time, CPU time, peak memory, free-threaded vs standard, and coverage.
   trade exactness for speed.
 - Prove changes with the reference suites (README, "Reference suites") and
   `tests/differential.py`, not only the project tests.
-- `python/textfsm2/*.py` and `tests/upstream_textfsm/` derive from upstream
-  (except `python/textfsm2/_alias.py`): keep diffs minimal and upstream
-  formatting intact. Public names must not change (`textfsm2/__init__.py`
-  star-exports `parser`). Type annotations and rule-specific `# ty: ignore[...]`
-  comments are the accepted exception; never change a signature (e.g.
-  keyword-only booleans) to satisfy a linter.
+- `tests/upstream_textfsm/` is google/textfsm's test suite, vendored verbatim
+  (only `conftest.py` is ours; ruff and the type checkers skip it). Do not
+  edit the vendored files.
+- `python/textfsm2/{__init__,clitable,parser,terminal,texttable}.py` derive
+  from google/textfsm but follow the project's style (`ruff format` and the
+  ruff rules, with the per-file exclusions in `ruff.toml`). What must stay
+  identical to textfsm is behaviour: results, exception types and messages,
+  and the public API. Public names must not change (`textfsm2/__init__.py`
+  star-exports `parser`); never change a signature (e.g. keyword-only
+  booleans) to satisfy a linter. Since the layout differs from upstream's,
+  port upstream changes by hand and prove them with `make upstream`, the
+  reference suites and `tests/differential.py`.
 - Benchmark only release builds (`compare.sh`, `gate.py`), never the editable
   build. Do not lower a floor in `scripts/bench/gate.py` to make a change
   pass; a lower floor needs a measurement and a reason next to it.

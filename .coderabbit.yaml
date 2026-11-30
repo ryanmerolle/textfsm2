@@ -37,10 +37,12 @@ reviews:
         commented, idiomatic code over clever code.
     - path: "python/textfsm2/{parser,clitable,texttable,terminal,__init__}.py"
       instructions: |
-        Derived from google/textfsm: diffs must stay minimal and keep upstream
-        formatting. Public names and signatures must not change; type
-        annotations and rule-specific `# ty: ignore[...]` comments are the
-        accepted exception.
+        Derived from google/textfsm, but formatted and linted in the project's
+        style like the rest of the code (do not flag formatting differences
+        from upstream). Flag anything that could change behaviour compared
+        with textfsm: results, exception types and messages, or the public
+        API. Public names and signatures must not change, not even to satisfy
+        a linter.
     - path: "python/textfsm2/_core.pyi"
       instructions: |
         Hand-written stub for src/lib.rs; tests/test_stubs.py compares them.

@@ -73,11 +73,15 @@ change the parser or the Rust core.
 - Anything the Rust core cannot reproduce exactly must fall back to CPython
   `re` or to the Python code paths in `parser.py`. Never trade exactness for
   speed.
-- Files in `python/textfsm2/` (except `_alias.py`) and
-  `tests/upstream_textfsm/` derive from upstream. Keep diffs minimal and
-  preserve upstream formatting.
-- Never change a public name or signature. Type annotations and rule-specific
-  `# ty: ignore[...]` comments are the accepted exceptions.
+- `tests/upstream_textfsm/` is google/textfsm's test suite, vendored verbatim:
+  do not edit it (only `conftest.py` is ours).
+- The modules in `python/textfsm2/` that derive from google/textfsm
+  (`parser.py`, `clitable.py`, `texttable.py`, `terminal.py`, `__init__.py`)
+  follow the project's style, like the rest of the code. Their behaviour must
+  stay identical to textfsm's: results, exception types and messages.
+  Upstream changes are ported by hand and checked with `make upstream`, the
+  reference suites and the differential test.
+- Never change a public name or signature, not even to satisfy a linter.
 - Keep `python/textfsm2/_core.pyi` in sync with `src/lib.rs`.
 
 ## Keep free-threaded Python working
