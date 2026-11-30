@@ -6,6 +6,23 @@ edition = "2024"
 rust-version = "1.88"
 license = "Apache-2.0"
 publish = false
+# The sdist is an allowlist: maturin packages the crate files Cargo lists
+# (this `include`), plus python/, pyproject.toml, the README and the license
+# files, which it always adds. Anything else in the repository (tooling,
+# docs, CI, reference checkouts) stays out without being named.
+# scripts/check_sdist.py checks the result.
+include = [
+    "/src/**/*.rs",
+    "/Cargo.toml",
+    "/Cargo.lock",
+    "/.cargo/config.toml",
+    # Not "/tests/**/*": Cargo applies no .gitignore with `include`, so that
+    # would also pick up OS litter such as tests/.DS_Store.
+    "/tests/**/*.py",
+    "/tests/upstream_textfsm/testdata/[!.]*",
+    "/CHANGELOG.md",
+    "/SECURITY.md",
+]
 
 [lib]
 name = "_core"

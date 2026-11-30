@@ -51,7 +51,7 @@ jobs:
           echo "$files"
           code=false
           docs=false
-          if grep -qE '^(src/|python/|tests/|scripts/|upstream/|\.cargo/|deny\.toml$|zensical\.toml$|Cargo\.(toml|lock)$|pyproject\.toml$|uv\.lock$|rust-toolchain\.toml$|\.python-version$|textfsm$|ntc-templates$|\.gitmodules$|\.github/workflows/(ci|pr-comment)\.yaml$)' <<< "$files"; then
+          if grep -qE '^(src/|python/|tests/|scripts/|upstream/|\.cargo/|deny\.toml$|zensical\.toml$|Cargo\.(toml|lock)$|pyproject\.toml$|uv\.lock$|rust-toolchain\.toml$|\.python-version$|reference/|\.gitmodules$|\.github/workflows/(ci|pr-comment)\.yaml$)' <<< "$files"; then
             code=true
           fi
           if grep -qE '^(docs/|zensical\.toml$|[^/]+\.md$|\.github/workflows/(ci|docs)\.yaml$)' <<< "$files"; then
@@ -131,8 +131,8 @@ jobs:
         with:
           command: sdist
           args: --out dist
-      # A new top-level file must be excluded in pyproject.toml or allowed in
-      # the script; catches it here rather than at release time.
+      # Checks the allowlist (Cargo.toml's `include`) still gives the sdist
+      # it should; catches a mistake here rather than at release time.
       - run: python3 scripts/check_sdist.py dist/*.tar.gz
 
   test:
@@ -167,13 +167,15 @@ jobs:
       # On free-threaded Python, gilguard fails the run if any import turns
       # the GIL back on (tests/test_free_threading.py checks the results).
       - name: pytest
+        # Bash on every OS: Windows runners default to PowerShell.
+        shell: bash
         env:
           PYTHON: ${{ matrix.python }}
         run: |
           if [[ "$PYTHON" == *t ]]; then
             # ntc-templates too, for the threaded parse_output test.
-            git submodule update --init --depth 1 ntc-templates
-            uv pip install --no-deps -e ./ntc-templates
+            git submodule update --init --depth 1 reference/ntc-templates
+            uv pip install --no-deps -e ./reference/ntc-templates
             uv run --no-sync pytest -q -p gilguard
           else
             uv run --no-sync pytest -q
@@ -202,19 +204,21 @@ jobs:
       - name: Install
         run: |
           uv sync --no-default-groups --group test --group reference
-          uv pip install --no-deps -e ./ntc-templates
+          uv pip install --no-deps -e ./reference/ntc-templates
       - name: ntc-templates suite
         run: >
-          cd ntc-templates && ../.venv/bin/python -c
+          cd reference/ntc-templates && ../../.venv/bin/python -c
           "import textfsm2, pytest, sys; textfsm2.alias_textfsm(); sys.exit(pytest.main(sys.argv[1:]))"
           -q tests
       - name: Rust/Python consistency over all ntc templates
         run: uv run --no-sync pytest -q -m '' tests/test_consistency.py  # incl. slow cases
+      # One worker per CPU (--jobs 0): the slowest step of the slowest job.
+      # Results do not depend on the number of workers.
       - name: Differential test against google/textfsm
         run: >
-          .venv/bin/python -P tests/differential.py --ref textfsm/textfsm/parser.py
-          --skip-nonparticipating --templates ntc-templates/ntc_templates/templates
-          --inputs ntc-templates/tests --cross 2 --fuzz 1
+          .venv/bin/python -P tests/differential.py --ref reference/textfsm/textfsm/parser.py
+          --skip-nonparticipating --templates reference/ntc-templates/ntc_templates/templates
+          --inputs reference/ntc-templates/tests --cross 2 --fuzz 1 --jobs 0
 
   coverage:
     name: coverage (base vs PR)
@@ -241,7 +245,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          git submodule update --init --depth 1 ntc-templates
+          git submodule update --init --depth 1 reference/ntc-templates
           uv sync --no-install-project --no-default-groups --group bench
           git worktree add --detach "$RUNNER_TEMP/base" "$BASE_SHA"
       # Runs the Python tests and `cargo test --lib` with instrumentation.
@@ -283,7 +287,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          git submodule update --init --depth 1 ntc-templates
+          git submodule update --init --depth 1 reference/ntc-templates
           uv sync --no-install-project --no-default-groups --group bench
           git worktree add --detach "$RUNNER_TEMP/base" "$BASE_SHA"
       # Release builds of base and PR, timed in interleaved rounds on the same
@@ -304,13 +308,14 @@ jobs:
           retention-days: 7
       # After the upload, so the PR comment still appears when the gate fails.
       # Shared runners are noisier than a quiet local machine: a change fails
-      # only if it is more than 10% slower than the base, or free-threaded is
-      # more than 10% slower than standard (5% for both locally). The verdict
+      # only if it is more than 10% slower than the base (5% locally). The
+      # free-threaded vs standard checks are reported but advisory: that ratio
+      # depends on the runner's CPU (see scripts/bench/gate.py). The verdict
       # is also in the job summary.
       - name: Benchmark gate
         run: >
           uv run --no-sync python scripts/bench/gate.py --tolerance 10
-          --ft-tolerance 10 check impact/perf.json
+          --ft-advisory check impact/perf.json
 
   docs:
     name: docs (zensical --strict)

@@ -36,21 +36,21 @@ wall time, CPU time, peak memory, free-threaded vs standard, and coverage.
   the same report CI posts on pull requests (`scripts/impact.py`)
 - `make gate ARGS='--base main'`: benchmark gate, pass/fail checks of the
   performance goals on release builds (`scripts/bench/gate.py`; floors and
-  known shortfalls are documented there). CI runs it on the PR's perf
+  the measurements behind them are documented there). CI runs it on the PR's perf
   results. `--record` keeps the run in `scripts/bench/results/`
 - `make upstream`: the upstream repros (`upstream/`), textfsm 2.1.1 vs main
   vs textfsm2, for every case where upstream's versions disagree
 - `make deny`: `cargo deny check` against `deny.toml` (advisories, licenses,
   duplicate crates); CI's `deny` job
 - `make sdist`: build the sdist and check its contents
-  (`scripts/check_sdist.py`; CI's `sdist` job). A new top-level file must be
-  excluded in pyproject.toml's `[tool.maturin]` or allowed in the script
+  (`scripts/check_sdist.py`; CI's `sdist` job). The sdist is an allowlist,
+  `include` in Cargo.toml's `[package]`: new files stay out unless added there
 - `make release VERSION=X.Y.Z`: prepare a release (`scripts/release.py`)
-- `make refs`: check out the reference submodules `textfsm/` and
-  `ntc-templates/` (pinned commits, bumped monthly by Dependabot) and install
-  ntc-templates; needed for the reference suites, benchmarks and `make impact`.
-  `make sync` reinstalls ntc-templates after `uv sync`; after a bare
-  `uv sync`, run `uv pip install --no-deps -e ./ntc-templates`
+- `make refs`: check out the reference submodules `reference/textfsm/` and
+  `reference/ntc-templates/` (pinned commits, bumped monthly by Dependabot)
+  and install ntc-templates; needed for the reference suites, benchmarks and
+  `make impact`. `make sync` reinstalls ntc-templates after `uv sync`; after
+  a bare `uv sync`, run `uv pip install --no-deps -e ./reference/ntc-templates`
 
 ## Project layout notes
 
@@ -86,12 +86,18 @@ wall time, CPU time, peak memory, free-threaded vs standard, and coverage.
   trade exactness for speed.
 - Prove changes with the reference suites (README, "Reference suites") and
   `tests/differential.py`, not only the project tests.
-- `python/textfsm2/*.py` and `tests/upstream_textfsm/` derive from upstream
-  (except `python/textfsm2/_alias.py`): keep diffs minimal and upstream
-  formatting intact. Public names must not change (`textfsm2/__init__.py`
-  star-exports `parser`). Type annotations and rule-specific `# ty: ignore[...]`
-  comments are the accepted exception; never change a signature (e.g.
-  keyword-only booleans) to satisfy a linter.
+- `tests/upstream_textfsm/` is google/textfsm's test suite, vendored verbatim
+  (only `conftest.py` is ours; ruff and the type checkers skip it). Do not
+  edit the vendored files.
+- `python/textfsm2/{__init__,clitable,parser,terminal,texttable}.py` derive
+  from google/textfsm but follow the project's style (`ruff format` and the
+  ruff rules, with the per-file exclusions in `ruff.toml`). What must stay
+  identical to textfsm is behaviour: results, exception types and messages,
+  and the public API. Public names must not change (`textfsm2/__init__.py`
+  star-exports `parser`); never change a signature (e.g. keyword-only
+  booleans) to satisfy a linter. Since the layout differs from upstream's,
+  port upstream changes by hand and prove them with `make upstream`, the
+  reference suites and `tests/differential.py`.
 - Benchmark only release builds (`compare.sh`, `gate.py`), never the editable
   build. Do not lower a floor in `scripts/bench/gate.py` to make a change
   pass; a lower floor needs a measurement and a reason next to it.

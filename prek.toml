@@ -2,7 +2,7 @@
 # See https://prek.j178.dev for more information.
 #:schema https://www.schemastore.org/prek.json
 
-exclude = "^(textfsm|ntc-templates|tests/upstream_textfsm)/"
+exclude = "^(reference|tests/upstream_textfsm)/"
 
 [[repos]]
 repo = "builtin"

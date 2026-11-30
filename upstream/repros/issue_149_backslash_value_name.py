@@ -11,28 +11,28 @@ import re
 from types import ModuleType
 
 ISSUE = 149
-TITLE = 'Backslash in a Value name raises re.error'
+TITLE = "Backslash in a Value name raises re.error"
 EXPECTED = {
-  '2.1.1': 're.error',
-  'main': 'TextFSMTemplateError',
-  'textfsm2': 'TextFSMTemplateError',
-  'textfsm2-opt-in': 'TextFSMTemplateError',
+    "2.1.1": "re.error",
+    "main": "TextFSMTemplateError",
+    "textfsm2": "TextFSMTemplateError",
+    "textfsm2-opt-in": "TextFSMTemplateError",
 }
 
-TEMPLATE = 'Value beer\\ol1 (\\S+)\n\nStart\n  ^${beer\\ol1}\n'
+TEMPLATE = "Value beer\\ol1 (\\S+)\n\nStart\n  ^${beer\\ol1}\n"
 
 
 def observe(textfsm: ModuleType) -> str:
-  try:
-    textfsm.TextFSM(io.StringIO(TEMPLATE))
-  except textfsm.TextFSMTemplateError:
-    return 'TextFSMTemplateError'
-  except re.error:
-    return 're.error'
-  return 'accepted'
+    try:
+        textfsm.TextFSM(io.StringIO(TEMPLATE))
+    except textfsm.TextFSMTemplateError:
+        return "TextFSMTemplateError"
+    except re.error:
+        return "re.error"
+    return "accepted"
 
 
-if __name__ == '__main__':
-  import _impl
+if __name__ == "__main__":
+    import _impl
 
-  print(observe(_impl.load()))
+    print(observe(_impl.load()))

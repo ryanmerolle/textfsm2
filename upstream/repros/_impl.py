@@ -11,9 +11,9 @@ from types import ModuleType
 
 
 def load() -> ModuleType:
-  """The textfsm package, with the submodules the repros use imported."""
-  name = 'textfsm2' if '--textfsm2' in sys.argv[1:] else 'textfsm'
-  package = importlib.import_module(name)
-  for sub in ('parser', 'texttable'):
-    importlib.import_module(f'{name}.{sub}')
-  return package
+    """The textfsm package, with the submodules the repros use imported."""
+    name = "textfsm2" if "--textfsm2" in sys.argv[1:] else "textfsm"
+    package = importlib.import_module(name)
+    for sub in ("parser", "texttable"):
+        importlib.import_module(f"{name}.{sub}")
+    return package

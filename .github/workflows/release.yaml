@@ -95,20 +95,20 @@ jobs:
           SEED: ${{ github.run_id }}
         run: |
           git submodule update --init --depth 1  # textfsm main and ntc-templates, pinned
-          git clone --depth 1 --branch v2.1.1 https://github.com/google/textfsm.git textfsm-2.1.1
+          git clone --depth 1 --branch v2.1.1 https://github.com/google/textfsm.git reference/textfsm-2.1.1
           echo "Differential seed: $SEED"
           .venv/bin/python -P tests/differential.py \
-            --ref textfsm/textfsm/parser.py \
+            --ref reference/textfsm/textfsm/parser.py \
             --skip-nonparticipating \
-            --templates ntc-templates/ntc_templates/templates \
-            --inputs ntc-templates/tests \
-            --seed "$SEED"
+            --templates reference/ntc-templates/ntc_templates/templates \
+            --inputs reference/ntc-templates/tests \
+            --seed "$SEED" --jobs 0
           .venv/bin/python -P tests/differential.py \
-            --ref textfsm-2.1.1/textfsm/parser.py \
+            --ref reference/textfsm-2.1.1/textfsm/parser.py \
             --allow-known \
-            --templates ntc-templates/ntc_templates/templates \
-            --inputs ntc-templates/tests \
-            --seed "$SEED"
+            --templates reference/ntc-templates/ntc_templates/templates \
+            --inputs reference/ntc-templates/tests \
+            --seed "$SEED" --jobs 0
 
   wheels:
     name: wheel (${{ matrix.target }}, ${{ matrix.manylinux || matrix.os }})

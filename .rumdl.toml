@@ -1,5 +1,5 @@
 [global]
-exclude = ["textfsm", "ntc-templates", ".bench", "target", "tests/upstream_textfsm"]
+exclude = ["reference", ".bench", "target", "tests/upstream_textfsm"]
 
 [MD013]
 line-length = 80

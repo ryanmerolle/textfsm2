@@ -76,8 +76,8 @@ use `textfsm2` automatically:
 ```python
 import textfsm2 as textfsm
 
-with open('template.textfsm', encoding='utf-8') as f:
-  fsm = textfsm.TextFSM(f)
+with open("template.textfsm", encoding="utf-8") as f:
+    fsm = textfsm.TextFSM(f)
 rows = fsm.ParseText(cli_output)
 dicts = fsm.ParseTextToDicts(cli_output)
 ```

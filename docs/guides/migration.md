@@ -22,9 +22,9 @@ For libraries or gradual rollouts that need to support environments where only
 
 ```python
 try:
-  import textfsm2 as textfsm
+    import textfsm2 as textfsm
 except ModuleNotFoundError:
-  import textfsm
+    import textfsm
 ```
 
 ## Accelerate third-party libraries (`alias_textfsm`)
@@ -74,10 +74,10 @@ Query the index and parse CLI output with `textfsm2.clitable`:
 ```python
 from textfsm2 import clitable
 
-cli_table = clitable.CliTable('index', 'templates')
-cli_table.ParseCmd(raw_output, {'Platform': 'cisco_ios', 'Command': 'sh ver'})
+cli_table = clitable.CliTable("index", "templates")
+cli_table.ParseCmd(raw_output, {"Platform": "cisco_ios", "Command": "sh ver"})
 
 print(cli_table.header)
 for row in cli_table:
-  print(dict(row))
+    print(dict(row))
 ```

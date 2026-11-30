@@ -42,16 +42,21 @@ HYPERFINE="$ROOT/.venv/bin/hyperfine"
 [[ -n "$HYPERFINE" ]] || { echo "hyperfine not found: run 'uv sync --group dev'" >&2; exit 1; }
 MATURIN="$ROOT/.venv/bin/maturin"
 [[ -x "$MATURIN" ]] || MATURIN="maturin"
-[[ -f "$ROOT/ntc-templates/pyproject.toml" ]] || { echo "needs the ntc-templates submodule in $ROOT/ntc-templates (run 'make refs')" >&2; exit 1; }
+[[ -f "$ROOT/reference/ntc-templates/pyproject.toml" ]] || { echo "needs the ntc-templates submodule in $ROOT/reference/ntc-templates (run 'make refs')" >&2; exit 1; }
 
 mkdir -p "$BENCH/results"
 
+# Callers run this in $(...), where `set -e` does not apply (and bash 3.2 on
+# macOS has no inherit_errexit): fail explicitly so the caller stops.
 make_venv() {  # name
   local venv="$BENCH/venv-$1"
   if [[ ! -x "$venv/bin/python" ]]; then
-    uv venv -q -p "$PYTHON_VERSION" "$venv"
-    VIRTUAL_ENV="$venv" uv pip install -q --no-deps -e "$ROOT/ntc-templates"
+    uv venv -q -p "$PYTHON_VERSION" "$venv" \
+      || { echo "failed to create $venv" >&2; exit 1; }
   fi
+  # Every run, so a reused venv cannot keep an install of an old checkout path.
+  VIRTUAL_ENV="$venv" uv pip install -q --reinstall --no-deps -e "$ROOT/reference/ntc-templates" \
+    || { echo "failed to reinstall ntc-templates into $venv" >&2; exit 1; }
   echo "$venv"
 }
 

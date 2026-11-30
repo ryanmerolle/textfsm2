@@ -53,9 +53,7 @@ in to upstream main branch behaviour per class/instance or process-wide:
 ```python
 import textfsm2
 
-textfsm2.TextFSM.SKIP_NONPARTICIPATING_GROUPS = (
-  True  # class, subclass, or instance
-)
+textfsm2.TextFSM.SKIP_NONPARTICIPATING_GROUPS = True  # class, subclass, or instance
 ```
 
 Or set the environment variable before starting Python:

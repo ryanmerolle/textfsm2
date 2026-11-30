@@ -19,11 +19,12 @@ uv run --no-sync prek install            # optional: run checks on every commit
 make refs                                # textfsm and ntc-templates submodules
 ```
 
-`make refs` checks out the reference submodules `textfsm/` (google/textfsm)
-and `ntc-templates/` at their pinned commits and installs `ntc-templates`
-into your environment. Dependabot proposes newer upstream commits once a
-month. `make sync` keeps the `ntc-templates` install across `uv sync`; after a
-bare `uv sync`, run `uv pip install --no-deps -e ./ntc-templates` again.
+`make refs` checks out the reference submodules `reference/textfsm/`
+(google/textfsm) and `reference/ntc-templates/` at their pinned commits and
+installs `ntc-templates` into your environment. Dependabot proposes newer
+upstream commits once a month. `make sync` keeps the `ntc-templates` install
+across `uv sync`; after a bare `uv sync`, run
+`uv pip install --no-deps -e ./reference/ntc-templates` again.
 
 Use `make sync` rather than a bare `uv sync` to create `.venv`: it asks for the
 standard build of the Python in `.python-version` (`3.15+gil`). A bare `3.15`
@@ -72,11 +73,15 @@ change the parser or the Rust core.
 - Anything the Rust core cannot reproduce exactly must fall back to CPython
   `re` or to the Python code paths in `parser.py`. Never trade exactness for
   speed.
-- Files in `python/textfsm2/` (except `_alias.py`) and
-  `tests/upstream_textfsm/` derive from upstream. Keep diffs minimal and
-  preserve upstream formatting.
-- Never change a public name or signature. Type annotations and rule-specific
-  `# ty: ignore[...]` comments are the accepted exceptions.
+- `tests/upstream_textfsm/` is google/textfsm's test suite, vendored verbatim:
+  do not edit it (only `conftest.py` is ours).
+- The modules in `python/textfsm2/` that derive from google/textfsm
+  (`parser.py`, `clitable.py`, `texttable.py`, `terminal.py`, `__init__.py`)
+  follow the project's style, like the rest of the code. Their behaviour must
+  stay identical to textfsm's: results, exception types and messages.
+  Upstream changes are ported by hand and checked with `make upstream`, the
+  reference suites and the differential test.
+- Never change a public name or signature, not even to satisfy a linter.
 - Keep `python/textfsm2/_core.pyi` in sync with `src/lib.rs`.
 
 ## Keep free-threaded Python working
@@ -107,8 +112,11 @@ writes the same report that CI posts on every pull request that changes code
 `make gate ARGS='--base main'` turns the performance goals into pass/fail
 checks: textfsm2 stays well ahead of textfsm, free-threaded Python is as fast
 as standard Python, and the change is no more than 5% slower than its base.
-CI runs the same checks on every pull request's benchmark results (10%
-tolerance on shared runners). Add `--record` to keep a run in
+CI runs the same checks on every pull request's benchmark results, with a 10%
+tolerance on shared runners and the free-threaded vs standard checks reported
+but not failing: that ratio depends on the runner's CPU, which varies between
+runs. A change that slows free-threading down still fails the free-threaded
+"vs base" check. Add `--record` to keep a run in
 `scripts/bench/results/`, for example a prototype you measured and rejected.
 
 The published numbers, charts, and tables are refreshed at release time

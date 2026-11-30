@@ -1,0 +1,1 @@
+../../.agents/agents/rust-advisor.md

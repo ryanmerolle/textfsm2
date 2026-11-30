@@ -1,36 +1,44 @@
 # ruff: lint and format (https://docs.astral.sh/ruff/settings/).
-# Google style, like upstream textfsm.
-line-length = 80
-indent-width = 2
+line-length = 100
+# Applies to both `ruff check` and `ruff format`.
 extend-exclude = [
-    "./textfsm",              # reference checkout (google/textfsm)
-    "./ntc-templates",        # reference checkout (networktocode/ntc-templates)
+    "./reference",            # reference checkouts (google/textfsm, ntc-templates)
     "tests/upstream_textfsm", # vendored verbatim from google/textfsm
     "./.bench",               # benchmark venvs and worktrees
 ]
 
 [lint]
-# Adds flake8-bugbear on top of the default rules.
 extend-select = [
-    #"ALL",
-    "ANN",
-    "FBT",
-    "PTH",
-    "RET",
-    "UP",
+    "ANN",  # flake8-annotations
+    "C4",   # flake8-comprehensions
+    "E501", # line too long
+    "I",    # isort
+    "PIE",  # flake8-pie
+    "PTH",  # flake8-use-pathlib
+    "RET",  # flake8-return
+    "RUF",  # Ruff-specific rules
+    "SIM",  # flake8-simplify
+    "UP",   # pyupgrade
 ]
-exclude = ["tests/**"]
+
+# Deliberate characters in the benchmark reports: ratios ("8.3×") and ranges.
+allowed-confusables = ["×", "–"]
 
 [lint.per-file-ignores]
-# Upstream-derived: correctness rules only, no style churn.
-# FBT: the boolean positional parameters are textfsm's public API, and making
-# them keyword-only would break callers. PTH: paths are str dict keys and
-# messages (e.g. CliTable.INDEX), which pathlib would normalise differently.
-# ANN401: table cells and FSM values are dynamic (str, list, compiled regex).
-"python/textfsm2/{__init__,clitable,parser,terminal,texttable}.py" = ["UP", "SIM", "C4", "PLR", "I", "E501", "PIE", "RUF012", "RUF046", "TRY", "FBT", "PTH", "ANN401"]
+"python/textfsm2/{__init__,clitable,parser,terminal,texttable}.py" = [
+    "ANN401", # table cells and FSM values are dynamic (str, list, compiled regex)
+    "PTH",  # pathlib normalises paths: messages and CliTable.INDEX keys must match textfsm
+    "SIM115",
+    "TRY004",
+    "UP031",
+    "PLR2004",
+    "RUF001"
+]
 
-[format]
-quote-style = "single"
-# Upstream-derived modules keep upstream's formatting so that changes from
-# google/textfsm can be merged mechanically.
-exclude = ["python/textfsm2/{__init__,clitable,parser,terminal,texttable}.py"]
+"tests/differential.py" = ["PTH"]
+
+"tests/**" = [
+    "ANN",
+    "PLR2004",
+    "RUF001"
+]

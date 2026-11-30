@@ -83,9 +83,6 @@ textfsm2 on free-threaded CPython 3.15.2 (3.15t) against standard CPython
 | ntc-templates `parse_output` (1,906 files, cold cache) | 812.4 ms | 793.3 ms | 1.02× ✓ |
 | ntc-templates `parse_output` (1,906 files, warm cache) | 403.4 ms | 436.4 ms | 0.92× ✗ |
 | ntc-templates `parse_output` (1,906 files, warm cache, 4 threads) | 374.7 ms | 179.6 ms | 2.09× ✓ |
-
-Goal met on 7 of 8 workloads; slower on: ntc-templates `parse_output` (1,906
-files, warm cache).
 <!-- bench-ft:end -->
 
 ## Notes
