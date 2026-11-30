@@ -62,10 +62,17 @@ UPSTREAM_FLOORS = {
 # the workload meets the goal again. A larger --ft-tolerance can only lower a
 # floor, never raise one.
 FT_FLOORS = {
-  # Measured 0.92x (403 ms standard, 436 ms free-threaded; Apple M1 Pro,
-  # CPython 3.15.2, 2026-11). The single-threaded Python half of each parse
-  # (ntc-templates, CliTable, record handling) runs slower on 3.15t.
-  'ntc_warm': 0.85,
+  # The single-threaded Python half of each parse (ntc-templates, CliTable,
+  # record handling) runs slower on 3.15t, by how much depends on the CPU:
+  # - Apple M1 Pro, CPython 3.15.2, 2026-11: 0.92-0.95x (403 ms standard,
+  #   436 ms free-threaded; scripts/bench/results/);
+  # - GitHub Actions ubuntu-26.04 x86-64 runner, CPython 3.15.2, 2026-11-30:
+  #   0.847x (567.1 ms standard, 669.4 ms free-threaded; PR #3's perf job,
+  #   with main at the same 671.8 ms, so not caused by that change).
+  # The floor sits about 8% below the lower (CI) measurement for runner
+  # noise. A change that slows free-threading down is still caught by the
+  # "vs base (free-threaded)" check.
+  'ntc_warm': 0.78,
 }
 
 # Base time / head time: a change may be this much slower before it fails.
