@@ -11,7 +11,8 @@
     "github.vscode-github-actions",
     "redhat.vscode-yaml",
     "tekumara.typos-vscode",
-		"meta.pyrefly"
+		"meta.pyrefly",
+    "rvben.rumdl"
   ],
   "unwantedRecommendations": ["ms-python.vscode-pylance"]
 }
