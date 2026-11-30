@@ -32,7 +32,13 @@ development branch is named `master` on GitHub; the project's docs call it
 "main". Fetch what you need:
 
 ```sh
-git -C reference/textfsm fetch origin master   # full history: lists every change
+# make refs clones at depth 1: fetch the full history so older fixes and the
+# pin check work
+if [ "$(git -C reference/textfsm rev-parse --is-shallow-repository)" = true ]; then
+  git -C reference/textfsm fetch --unshallow origin master
+else
+  git -C reference/textfsm fetch origin master
+fi
 git -C reference/textfsm log --oneline HEAD..FETCH_HEAD   # what is new
 git -C reference/textfsm show <sha>                        # one change
 ```
