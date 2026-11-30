@@ -50,8 +50,9 @@ make_venv() {  # name
   local venv="$BENCH/venv-$1"
   if [[ ! -x "$venv/bin/python" ]]; then
     uv venv -q -p "$PYTHON_VERSION" "$venv"
-    VIRTUAL_ENV="$venv" uv pip install -q --no-deps -e "$ROOT/reference/ntc-templates"
   fi
+  # Every run, so a reused venv cannot keep an install of an old checkout path.
+  VIRTUAL_ENV="$venv" uv pip install -q --reinstall --no-deps -e "$ROOT/reference/ntc-templates"
   echo "$venv"
 }
 

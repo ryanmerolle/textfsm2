@@ -259,16 +259,18 @@ def measure_coverage(src: Path, name: str) -> dict[str, Any]:
     report = WORK / f"coverage-{name}.json"
     test_env = dict(build_env)
     test_env["COVERAGE_FILE"] = str(data)
-    # Tests that need ntc-templates look for it next to tests/; give another
+    # Tests that need ntc-templates look for it in the source tree; give another
     # tree (a base worktree) the same checkout so both measure the same tests.
-    # (A worktree has an empty directory where the submodule would be.)
-    ntc_link = src / NTC.relative_to(ROOT)
+    # (A worktree has an empty directory where the submodule would be.) Link it
+    # where this layout keeps it and where revisions before the move to
+    # reference/ did, so a base from either layout finds it.
     if NTC_READY and src != ROOT:
-        ntc_link.parent.mkdir(parents=True, exist_ok=True)
-        if ntc_link.is_dir() and not ntc_link.is_symlink() and not any(ntc_link.iterdir()):
-            ntc_link.rmdir()
-        if not ntc_link.exists():
-            ntc_link.symlink_to(NTC, target_is_directory=True)
+        for ntc_link in (src / NTC.relative_to(ROOT), src / "ntc-templates"):
+            ntc_link.parent.mkdir(parents=True, exist_ok=True)
+            if ntc_link.is_dir() and not ntc_link.is_symlink() and not any(ntc_link.iterdir()):
+                ntc_link.rmdir()
+            if not ntc_link.exists():
+                ntc_link.symlink_to(NTC, target_is_directory=True)
     # `python/` is not on sys.path (the source root has no `textfsm2/`), so
     # the tests import the installed, instrumented wheel.
     _run(
