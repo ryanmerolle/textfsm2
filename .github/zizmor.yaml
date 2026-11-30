@@ -1,0 +1,6 @@
+---
+rules:
+  # Suggests `uses: $/...` for local reusable workflows; `./...` is the
+  # documented GitHub Actions syntax, so keep it.
+  self-repository:
+    disable: true

@@ -1,0 +1,30 @@
+---
+name: Housekeeping
+description: Refactoring, dependencies, CI, tooling or other maintenance with no user-visible change.
+labels: [housekeeping]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Rust core
+        - Python package
+        - Tests or reference suites
+        - CI and release workflows
+        - Dependencies or toolchain
+        - Benchmarks
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What needs doing?
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Why?
+      description: What it improves, or what breaks if it is left alone.

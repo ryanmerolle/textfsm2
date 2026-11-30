@@ -1,0 +1,36 @@
+// Project settings for VS Code, locally and in the dev container (which reads
+// this file from the mounted workspace). Personal preferences belong in your
+// user settings, not here.
+{
+  // VS Code also finds .venv on its own; this makes it the default.
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
+  // ty (astral-sh.ty) is the type checker, as in CI; no Pylance.
+  "python.languageServer": "None",
+  "python.testing.pytestEnabled": true,
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.formatOnSave": true
+  },
+  "[rust]": {
+    "editor.defaultFormatter": "rust-lang.rust-analyzer",
+    "editor.formatOnSave": true
+  },
+  // Flag what CI's clippy flags (pedantic, unwrap_used...).
+  "rust-analyzer.check.command": "clippy",
+  // Build into target/rust-analyzer, so rust-analyzer and `make sync` never
+  // wait on each other's build lock.
+  "rust-analyzer.cargo.targetDir": true,
+  // The reference checkouts and build output: ntc-templates alone has
+  // thousands of test files.
+  "files.watcherExclude": {
+    "**/target/**": true,
+    "**/.bench/**": true,
+    "**/ntc-templates/**": true
+  },
+  "search.exclude": {
+    "**/target": true,
+    "**/.bench": true,
+    "ntc-templates": true,
+    "textfsm": true
+  }
+}

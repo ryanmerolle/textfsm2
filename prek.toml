@@ -1,0 +1,102 @@
+# Configuration file for `prek`, a git hook framework written in Rust.
+# See https://prek.j178.dev for more information.
+#:schema https://www.schemastore.org/prek.json
+
+exclude = "^(textfsm|ntc-templates|tests/upstream_textfsm)/"
+
+[[repos]]
+repo = "builtin"
+hooks = [
+  { id = "check-merge-conflict" },
+  { id = "check-toml" },
+  { id = "check-yaml" },
+  { id = "end-of-file-fixer" },
+  { id = "trailing-whitespace" }
+]
+
+[[repos]]
+repo = "local"
+hooks = [
+  {
+    id = "ruff-check",
+    name = "ruff check",
+    entry = "uv run --no-sync ruff check --fix --force-exclude",
+    language = "system",
+    types_or = [
+      "python",
+      "pyi"
+    ]
+  },
+  {
+    id = "ruff-format",
+    name = "ruff format",
+    entry = "uv run --no-sync ruff format --force-exclude",
+    language = "system",
+    types_or = [
+      "python",
+      "pyi",
+      "markdown"
+    ]
+  },
+  {
+    id = "ty",
+    name = "ty (type check)",
+    entry = "uv run --no-sync ty check",
+    language = "system",
+    files = '(\.pyi?|^ty\.toml)$',
+    pass_filenames = false
+  },
+  {
+    id = "pyrefly",
+    name = "pyrefly (type check)",
+    entry = "uv run --no-sync pyrefly check",
+    language = "system",
+    files = '(\.pyi?|^pyrefly\.toml)$',
+    pass_filenames = false
+  },
+  {
+    id = "rumdl",
+    name = "rumdl (markdown)",
+    entry = "uv run --no-sync rumdl check --fix",
+    language = "system",
+    types = ["markdown"]
+  },
+  {
+    id = "typos",
+    name = "typos",
+    entry = "uv run --no-sync typos --force-exclude",
+    language = "system",
+    types = ["text"]
+  },
+  {
+    id = "zizmor",
+    name = "zizmor (GitHub Actions security)",
+    entry = "uv run --no-sync zizmor",
+    language = "system",
+    files = '^\.github/workflows/'
+  },
+  {
+    id = "validate-pyproject",
+    name = "validate pyproject.toml",
+    entry = """uv run --no-sync python -c "import tomllib,sys; tomllib.load(open('pyproject.toml','rb'))"""",
+    language = "system",
+    files = '^pyproject\.toml$',
+    pass_filenames = false
+  },
+  {
+    id = "rustfmt",
+    name = "rustfmt",
+    entry = "cargo fmt --all",
+    language = "system",
+    types = ["rust"],
+    pass_filenames = false
+  },
+  {
+    id = "clippy",
+    name = "clippy (pedantic, deny warnings)",
+    entry = "cargo clippy --release --all-targets -- -D warnings",
+    language = "system",
+    files = '(\.rs|^Cargo\.(toml|lock))$',
+    pass_filenames = false
+  }
+]

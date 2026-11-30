@@ -1,0 +1,20 @@
+[files]
+extend-exclude = [
+    # Reference checkouts.
+    "textfsm/**",
+    "ntc-templates/**",
+    # Vendored verbatim from google/textfsm.
+    "tests/upstream_textfsm/**",
+    # Upstream-derived modules: keep their text identical to google/textfsm
+    # (some of it is program output, e.g. "Data mis-match!").
+    "python/textfsm2/clitable.py",
+    "python/textfsm2/parser.py",
+    "python/textfsm2/terminal.py",
+    "python/textfsm2/texttable.py",
+]
+
+[default.extend-words]
+# Rust regex-automata names: `bt` = bounded backtracker, `pv` = PikeVM.
+pv = "pv"
+# Upstream textfsm's output text, quoted in the docs ("Data mis-match!").
+mis = "mis"

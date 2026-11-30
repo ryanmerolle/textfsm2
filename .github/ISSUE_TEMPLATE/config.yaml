@@ -1,0 +1,11 @@
+---
+blank_issues_enabled: false
+contact_links:
+  - name: Template parsing bug in upstream textfsm
+    url: https://github.com/google/textfsm/issues
+    about: >-
+      If google/textfsm gives the same wrong result, the bug is upstream:
+      textfsm2 reproduces textfsm's behaviour exactly.
+  - name: Documentation site
+    url: https://ryanmerolle.github.io/textfsm2/
+    about: Usage, compatibility notes and benchmarks.

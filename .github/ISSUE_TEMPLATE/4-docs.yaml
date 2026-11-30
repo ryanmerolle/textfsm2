@@ -1,0 +1,30 @@
+---
+name: Documentation
+description: Something in the README or documentation site is wrong, unclear or missing.
+labels: [documentation]
+body:
+  - type: input
+    id: location
+    attributes:
+      label: Page or section
+      description: URL, file path or heading.
+      placeholder: https://ryanmerolle.github.io/textfsm2/compatibility/
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of problem
+      options:
+        - Incorrect or outdated
+        - Unclear
+        - Missing
+        - Typo or formatting
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What should change?
+    validations:
+      required: true

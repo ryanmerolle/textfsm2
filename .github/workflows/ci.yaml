@@ -1,0 +1,348 @@
+---
+name: CI
+
+# One workflow for every pull request. `changes` decides which jobs a PR
+# needs; `ci-success` is the only check to mark as required in the branch
+# ruleset (skipped jobs count as passed). Nothing runs on pushes to main or
+# on a schedule: main only moves through pull requests, and the release
+# workflow runs the slow conformance suites before publishing.
+#
+# On code changes, `coverage` and `perf` measure the PR against its base and
+# upload the results; .github/workflows/pr-comment.yaml posts them.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  UV_LOCKED: "1"
+
+jobs:
+  changes:
+    name: detect changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+      docs: ${{ steps.diff.outputs.docs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -z "$BASE" ]; then  # manual run: everything
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            echo "docs=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(git diff --name-only "$BASE"...HEAD)
+          echo "$files"
+          code=false
+          docs=false
+          if grep -qE '^(src/|python/|tests/|scripts/|upstream/|\.cargo/|deny\.toml$|zensical\.toml$|Cargo\.(toml|lock)$|pyproject\.toml$|uv\.lock$|rust-toolchain\.toml$|\.python-version$|textfsm$|ntc-templates$|\.gitmodules$|\.github/workflows/(ci|pr-comment)\.yaml$)' <<< "$files"; then
+            code=true
+          fi
+          if grep -qE '^(docs/|zensical\.toml$|[^/]+\.md$|\.github/workflows/(ci|docs)\.yaml$)' <<< "$files"; then
+            docs=true
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "docs=$docs" >> "$GITHUB_OUTPUT"
+
+  lint:
+    name: lint (prek)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # Lint tools only: the type checkers read python/_core.pyi, so the
+      # extension is not built.
+      - run: uv sync --only-group lint
+      # Every hook, as `make lint` runs them locally; fails on any fix.
+      - run: uv run --no-sync prek run --all-files --show-diff-on-failure
+
+  msrv:
+    name: msrv (rust-version in Cargo.toml)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # People building from the sdist may have an older Rust than
+      # rust-toolchain.toml pins; make sure the declared minimum compiles.
+      - name: cargo check with the minimum supported Rust
+        run: |
+          msrv=$(python3 -c "import tomllib; print(tomllib.load(open('Cargo.toml','rb'))['package']['rust-version'])")
+          rustup toolchain install "$msrv" --profile minimal
+          cargo "+$msrv" check --lib --locked
+
+  deny:
+    name: deny (Rust dependencies)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-deny
+      # Security advisories, licenses, duplicate crates and sources, as
+      # configured in deny.toml. A new RustSec advisory can fail this job on a
+      # PR that changed nothing in Cargo.lock: update the crate or add the
+      # advisory to deny.toml's ignore list with a reason.
+      - run: cargo deny --locked check
+
+  sdist:
+    name: sdist (contents)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        with:
+          command: sdist
+          args: --out dist
+      # A new top-level file must be excluded in pyproject.toml or allowed in
+      # the script; catches it here rather than at release time.
+      - run: python3 scripts/check_sdist.py dist/*.tar.gz
+
+  test:
+    name: test (${{ matrix.os }}, ${{ matrix.python }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        # The extension is abi3 (one binary for every Python), so the
+        # matrix covers the oldest and newest Python and each OS once, plus
+        # free-threaded 3.15t (a version-specific build). The release
+        # workflow tests the built wheels on every platform.
+        include:
+          - { os: ubuntu-latest, python: "3.11" }
+          - { os: ubuntu-latest, python: "3.15" }
+          - { os: ubuntu-latest, python: "3.15t" }
+          - { os: macos-latest, python: "3.15" }
+          - { os: windows-latest, python: "3.11" }
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: uv sync --no-default-groups --group test
+      # On free-threaded Python, gilguard fails the run if any import turns
+      # the GIL back on (tests/test_free_threading.py checks the results).
+      - name: pytest
+        env:
+          PYTHON: ${{ matrix.python }}
+        run: |
+          if [[ "$PYTHON" == *t ]]; then
+            # ntc-templates too, for the threaded parse_output test.
+            git submodule update --init --depth 1 ntc-templates
+            uv pip install --no-deps -e ./ntc-templates
+            uv run --no-sync pytest -q -p gilguard
+          else
+            uv run --no-sync pytest -q
+          fi
+      - name: textfsm suite with google/textfsm#151 behaviour
+        env:
+          TEXTFSM_SKIP_NONPARTICIPATING_GROUPS: "1"
+        run: uv run --no-sync pytest -q tests/upstream_textfsm
+
+  reference:
+    name: reference suites
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # Pinned submodules; Dependabot bumps them monthly.
+      - name: Fetch reference checkouts
+        run: git submodule update --init --depth 1
+      - name: Install
+        run: |
+          uv sync --no-default-groups --group test --group reference
+          uv pip install --no-deps -e ./ntc-templates
+      - name: ntc-templates suite
+        run: >
+          cd ntc-templates && ../.venv/bin/python -c
+          "import textfsm2, pytest, sys; textfsm2.alias_textfsm(); sys.exit(pytest.main(sys.argv[1:]))"
+          -q tests
+      - name: Rust/Python consistency over all ntc templates
+        run: uv run --no-sync pytest -q -m '' tests/test_consistency.py  # incl. slow cases
+      - name: Differential test against google/textfsm
+        run: >
+          .venv/bin/python -P tests/differential.py --ref textfsm/textfsm/parser.py
+          --skip-nonparticipating --templates ntc-templates/ntc_templates/templates
+          --inputs ntc-templates/tests --cross 2 --fuzz 1
+
+  coverage:
+    name: coverage (base vs PR)
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Install llvm-tools
+        run: |
+          cargo --version  # installs the toolchain from rust-toolchain.toml
+          rustup component add llvm-tools
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-llvm-cov
+      - name: Prepare
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git submodule update --init --depth 1 ntc-templates
+          uv sync --no-install-project --no-default-groups --group bench
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE_SHA"
+      # Runs the Python tests and `cargo test --lib` with instrumentation.
+      - name: Coverage of this PR
+        run: uv run --no-sync python scripts/impact.py coverage --name head --out impact/head-cov.json
+      - name: Coverage of the base
+        continue-on-error: true  # a broken base must not block the PR
+        run: >
+          uv run --no-sync python scripts/impact.py coverage --name base
+          --src "$RUNNER_TEMP/base" --out impact/base-cov.json
+      - name: Record the PR
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          echo "{\"number\": $PR}" > impact/pr.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: impact-coverage
+          path: impact/
+          retention-days: 7
+
+  perf:
+    name: performance (base vs PR)
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: ". -> .bench/impact/target-release"
+      - name: Prepare
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git submodule update --init --depth 1 ntc-templates
+          uv sync --no-install-project --no-default-groups --group bench
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE_SHA"
+      # Release builds of base and PR, timed in interleaved rounds on the same
+      # runner, plus one round of textfsm 2.1.1 for context.
+      - name: ntc-templates benchmark
+        run: >
+          uv run --no-sync python scripts/impact.py perf
+          --base-src "$RUNNER_TEMP/base" --rounds 5 --out impact/perf.json
+      - name: Record the PR
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          echo "{\"number\": $PR}" > impact/pr.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: impact-perf
+          path: impact/
+          retention-days: 7
+      # After the upload, so the PR comment still appears when the gate fails.
+      # Shared runners are noisier than a quiet local machine: a change fails
+      # only if it is more than 10% slower than the base, or free-threaded is
+      # more than 10% slower than standard (5% for both locally). The verdict
+      # is also in the job summary.
+      - name: Benchmark gate
+        run: >
+          uv run --no-sync python scripts/bench/gate.py --tolerance 10
+          --ft-tolerance 10 check impact/perf.json
+
+  docs:
+    name: docs (zensical --strict)
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - run: uv sync --only-group docs
+      # Strict: broken links and other warnings fail the build.
+      - run: uv run --no-sync zensical build --strict --clean
+
+  ci-success:
+    name: ci-success
+    if: always()
+    needs: [changes, lint, msrv, deny, sdist, test, reference, coverage, perf, docs]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            case "$result" in
+              success | skipped) ;;
+              *) exit 1 ;;
+            esac
+          done

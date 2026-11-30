@@ -1,0 +1,10 @@
+[submodule "textfsm"]
+	path = textfsm
+	url = https://github.com/google/textfsm.git
+	shallow = true
+	ignore = untracked
+[submodule "ntc-templates"]
+	path = ntc-templates
+	url = https://github.com/networktocode/ntc-templates.git
+	shallow = true
+	ignore = untracked

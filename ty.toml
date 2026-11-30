@@ -1,0 +1,19 @@
+# ty: type checker (https://docs.astral.sh/ty/reference/configuration/).
+
+[src]
+exclude = [
+    "textfsm/",                # reference checkout (google/textfsm)
+    "ntc-templates/",          # reference checkout (networktocode/ntc-templates)
+    "tests/upstream_textfsm/", # vendored verbatim from google/textfsm
+    ".bench/",
+]
+
+[analysis]
+# ntc-templates is an optional reference checkout (`make refs`); CI's lint job
+# does not install it.
+allowed-unresolved-imports = ["ntc_templates.**"]
+
+[environment]
+# Scripts import their stdlib-only neighbours (release.py -> impact.py,
+# impact.py and update_docs.py -> bench/workload.py) via sys.path.
+extra-paths = ["scripts", "scripts/bench"]

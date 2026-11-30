@@ -1,0 +1,80 @@
+[package]
+name = "textfsm2-core"
+version = "0.1.0"
+edition = "2024"
+# let-chains (`if let ... && let ...`) need 1.88; PyO3 needs 1.85.
+rust-version = "1.88"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "_core"
+crate-type = ["cdylib"]
+
+[features]
+memtests = []
+
+[dependencies]
+pyo3 = { version = "0.30", features = ["abi3-py311"] }
+regex = "1.13"
+regex-automata = "0.4"
+fancy-regex = "0.20"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+
+# Used by `uv sync` for the editable install (see [tool.uv] in pyproject.toml):
+# optimized like release, but without fat LTO and with incremental builds, so
+# rebuilding after an edit takes ~1s instead of ~12s. Published wheels and
+# `scripts/bench/compare.sh` use the real release profile.
+[profile.editable]
+inherits = "release"
+lto = "off"
+codegen-units = 16
+incremental = true
+
+# `cargo test`: opt-level 1 keeps regex compilation in unit tests quick.
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+# Release speed with symbols, for profilers (samply, cargo-flamegraph):
+#   maturin develop --profile profiling
+[profile.profiling]
+inherits = "release"
+debug = "full"
+strip = false
+
+[lints.rust]
+# Only the test-only memory harness in engine.rs uses unsafe (allowed there).
+unsafe_code = "deny"
+unreachable_pub = "allow"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+# Opinionated pedantic lints (allowed in ruff's workspace too).
+if_not_else = "allow"
+match_same_arms = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+similar_names = "allow"
+single_match_else = "allow"
+too_many_lines = "allow"
+# Runtime state mirrors the Python option flags one-to-one.
+struct_excessive_bools = "allow"
+# `_name` pyfunctions are private diagnostics exported to Python.
+used_underscore_items = "allow"
+# Restriction lints worth having.
+# No panics in production code: in the extension a panic surfaces as
+# pyo3_runtime.PanicException, never a textfsm exception. Return an error, or
+# use `expect` with an #[allow] and a comment saying why it cannot fail.
+# Tests may unwrap freely (clippy.toml).
+unwrap_used = "warn"
+expect_used = "warn"
+dbg_macro = "warn"
+print_stdout = "warn"
+print_stderr = "warn"
+redundant_clone = "warn"

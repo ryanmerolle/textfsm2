@@ -1,0 +1,6 @@
+# clippy settings (lint levels are in Cargo.toml [lints.clippy]).
+# Tests may unwrap and expect freely; production code may not.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+# Proper names that docs may use without backticks. ".." keeps the defaults.
+doc-valid-idents = ["PyO3", "TextFSM", "CPython", ".."]

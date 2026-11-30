@@ -1,0 +1,65 @@
+# cargo-deny: checks the Rust dependency tree in Cargo.lock.
+#
+#   cargo deny check            # or: make deny
+#
+# CI runs it on every pull request that touches code (.github/workflows/ci.yaml,
+# job `deny`). Reference: https://embarkstudios.github.io/cargo-deny/
+
+[graph]
+# The targets wheels are built for; dependencies used only on other targets
+# are ignored.
+targets = [
+  "x86_64-unknown-linux-gnu",
+  "aarch64-unknown-linux-gnu",
+  "x86_64-unknown-linux-musl",
+  "aarch64-unknown-linux-musl",
+  "x86_64-apple-darwin",
+  "aarch64-apple-darwin",
+  "x86_64-pc-windows-msvc",
+  "aarch64-pc-windows-msvc",
+]
+all-features = true
+
+# Security advisories and unmaintained crates, from the RustSec database.
+[advisories]
+# Any advisory fails the check. To accept one, add its ID with a reason:
+#   ignore = [{ id = "RUSTSEC-0000-0000", reason = "not reachable: ..." }]
+ignore = []
+# Crates whose maintainers yanked the version in Cargo.lock.
+yanked = "deny"
+
+# Licenses of every dependency must be compatible with Apache-2.0 (LICENSE)
+# and allowed here. Add a license only after checking it is.
+[licenses]
+allow = [
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception", # target-lexicon (via pyo3-build-config)
+  "MIT",
+  "Unicode-3.0", # unicode-ident: Unicode character data
+  "Unlicense", # aho-corasick and memchr (also MIT)
+]
+# Fail on allowed licenses no dependency uses any more, so the list stays
+# accurate.
+unused-allowed-license = "deny"
+confidence-threshold = 0.9
+
+[licenses.private]
+# textfsm2-core itself is `publish = false`; its license is in LICENSE.
+ignore = true
+
+# Duplicate versions, wildcard requirements and banned crates.
+[bans]
+# Two versions of one crate compile twice and enlarge the wheel.
+multiple-versions = "deny"
+# `version = "*"` makes builds unreproducible.
+wildcards = "deny"
+highlight = "all"
+deny = []
+skip = []
+
+# Where dependencies come from: crates.io only, no git dependencies.
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

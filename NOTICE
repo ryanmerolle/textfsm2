@@ -1,0 +1,8 @@
+textfsm2
+Copyright 2026 Ryan Merolle
+
+This product includes software derived from TextFSM
+(https://github.com/google/textfsm), Copyright 2010 Google Inc., licensed
+under the Apache License, Version 2.0. The modules in python/textfsm2/
+(except _alias.py) and the tests in tests/upstream_textfsm/ are derived from
+TextFSM and have been modified for textfsm2.

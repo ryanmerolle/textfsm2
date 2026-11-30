@@ -1,0 +1,53 @@
+// Dev container for textfsm2: Rust (pinned by rust-toolchain.toml), uv and
+// Python 3.15 / 3.15t, the reference submodules and every tool the Makefile
+// uses. Format: https://containers.dev/implementors/json_reference/
+{
+  "name": "textfsm2",
+  "image": "mcr.microsoft.com/devcontainers/rust:2-1-trixie",
+  "features": {
+    "ghcr.io/devcontainers-extra/features/uv:1": {},
+    "ghcr.io/devcontainers/features/github-cli:1": {},
+    "ghcr.io/devcontainers/features/docker-in-docker:2": { "moby": false },
+    "ghcr.io/devcontainers-extra/features/act:1": {}
+  },
+  // Codespaces: fat-LTO release builds (make gate, make bench) need room.
+  // Local Docker ignores this.
+  "hostRequirements": { "cpus": 4, "memory": "8gb" },
+  "containerEnv": {
+    // The uv cache is on its own volume; hardlinks cannot cross it.
+    "UV_LINK_MODE": "copy"
+  },
+  // Survive container rebuilds; off the bind mount is also faster on macOS.
+  // .venv, .bench and target hold Linux builds: without their own volumes
+  // they would overwrite the host's (macOS) ones in the shared workspace.
+  // post-create.sh fixes the ownership of new volumes. One build output
+  // stays shared: the editable install writes _core.abi3.so next to the
+  // sources in python/textfsm2/, so after switching between host and
+  // container, run `make sync` on the side you switched to.
+  "mounts": [
+    "source=textfsm2-cargo,target=/usr/local/cargo,type=volume",
+    "source=textfsm2-uv-cache,target=/home/vscode/.cache/uv,type=volume",
+    "source=textfsm2-target,target=${containerWorkspaceFolder}/target,type=volume",
+    "source=textfsm2-venv,target=${containerWorkspaceFolder}/.venv,type=volume",
+    "source=textfsm2-bench,target=${containerWorkspaceFolder}/.bench,type=volume"
+  ],
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "customizations": {
+    "vscode": {
+      // Keep in step with .vscode/extensions.json. Settings are in
+      // .vscode/settings.json, shared with VS Code outside the container.
+      "extensions": [
+        "rust-lang.rust-analyzer",
+        "vadimcn.vscode-lldb",
+        "charliermarsh.ruff",
+        "astral-sh.ty",
+        "ms-python.python",
+        "tamasfe.even-better-toml",
+        "github.vscode-github-actions",
+        "redhat.vscode-yaml",
+        "tekumara.typos-vscode",
+        "meta.pyrefly"
+      ]
+    }
+  }
+}

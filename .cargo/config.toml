@@ -1,0 +1,15 @@
+# Cargo settings for this checkout (https://doc.rust-lang.org/cargo/reference/config.html).
+#
+# Build flags go here, in [build] rustflags or [env], never in ad-hoc
+# RUSTFLAGS: then every build (cargo, maturin, uv sync, CI, release wheels)
+# uses them. Add one only with a measurement behind it, written next to it:
+# what it changed, on which benchmark and machine, with a link to the record
+# in scripts/bench/results/. There are none yet: the release profile in
+# Cargo.toml (fat LTO, one codegen unit) is the only tuning.
+#
+# Not here: target-cpu=native and similar. Wheels run on CPUs other than the
+# build machine's.
+
+[alias]
+# The same clippy run as the prek hook and CI: `cargo lint`.
+lint = "clippy --release --all-targets -- -D warnings"

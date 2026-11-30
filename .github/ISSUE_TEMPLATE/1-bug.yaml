@@ -1,0 +1,82 @@
+---
+name: Bug report
+description: textfsm2 behaves differently from textfsm, crashes, or fails to install.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        textfsm2 must behave exactly like
+        [google/textfsm](https://github.com/google/textfsm). Any difference in
+        results, exceptions or error messages is a bug.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of bug
+      options:
+        - Output differs from textfsm
+        - Exception or error message differs from textfsm
+        - Crash or panic
+        - Installation or build failure
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: What you expected and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: template
+    attributes:
+      label: Template
+      description: The smallest TextFSM template that shows the problem.
+      render: text
+  - type: textarea
+    id: input
+    attributes:
+      label: Input text
+      description: The CLI output being parsed. Remove anything sensitive.
+      render: text
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction
+      description: Code that shows the difference, ideally running both libraries.
+      render: python
+      value: |
+        import textfsm
+        import textfsm2
+
+        with open("template.textfsm") as f:
+            expected = textfsm.TextFSM(f).ParseText(text)
+        with open("template.textfsm") as f:
+            actual = textfsm2.TextFSM(f).ParseText(text)
+        assert actual == expected
+  - type: dropdown
+    id: version
+    attributes:
+      label: textfsm2 version
+      description: >-
+        Check with
+        `python -c "import importlib.metadata as m; print(m.version('textfsm2'))"`.
+      # `make release` (scripts/release.py) adds each new release at the top.
+      options:
+        - 0.1.0
+        - main (unreleased)
+    validations:
+      required: true
+  - type: input
+    id: textfsm-version
+    attributes:
+      label: textfsm version compared against
+      placeholder: e.g. 0.1.0
+  - type: input
+    id: environment
+    attributes:
+      label: Python version and platform
+      placeholder: e.g. CPython 3.13, macOS arm64
+    validations:
+      required: true

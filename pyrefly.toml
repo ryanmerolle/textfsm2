@@ -1,0 +1,30 @@
+# pyrefly: type checker (https://pyrefly.org/en/docs/configuration/).
+project-includes = [
+    "**/*.py*",
+    "**/*.ipynb",
+]
+project-excludes = [
+    "textfsm/**",                # reference checkout (google/textfsm)
+    "ntc-templates/**",          # reference checkout (networktocode/ntc-templates)
+    "tests/upstream_textfsm/**", # vendored verbatim from google/textfsm
+    ".bench/**",
+    "target/**",
+    "**/.venv/**",
+]
+# python/: the package sources; tests/: test modules import each other;
+# scripts/: release.py imports impact.py; scripts/bench/: workload.py helpers;
+# upstream/repros/: the repros' shared _impl.py.
+search-path = ["python", "tests", "scripts", "scripts/bench", "upstream/repros"]
+# Optional reference checkout (`make refs`), not installed in CI's lint job.
+ignore-missing-imports = ["ntc_templates.*"]
+# Honour `# ty: ignore[...]` too, so one suppression serves both checkers.
+enabled-ignores = ["type", "pyrefly", "ty"]
+
+# Upstream-derived modules: their defensive conversions (str(text), int(...))
+# and redundant except clauses are behaviour, not bugs; leave them as is.
+[[sub-config]]
+matches = "python/textfsm2/*.py"
+
+[sub-config.errors]
+unnecessary-type-conversion = false
+unreachable-except-clause = false

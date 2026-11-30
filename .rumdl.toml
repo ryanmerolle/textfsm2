@@ -1,0 +1,19 @@
+[global]
+exclude = ["textfsm", "ntc-templates", ".bench", "target", "tests/upstream_textfsm"]
+
+[MD013]
+line-length = 80
+code-blocks = false
+tables = false
+
+[MD033]
+allowed-elements = ["p", "picture", "source", "img"]
+
+# The docs site is built by zensical (MkDocs-style Markdown: admonitions and
+# other indented blocks are not code).
+[per-file-flavor]
+"docs/**/*.md" = "mkdocs"
+
+# GitHub inserts the PR template into the description box, below the title.
+[per-file-ignores]
+".github/pull_request_template.md" = ["MD041"]

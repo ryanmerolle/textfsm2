@@ -1,0 +1,310 @@
+---
+name: Release
+
+# Prepare a release with `make release VERSION=X.Y.Z` (scripts/release.py),
+# merge its pull request, then push the tag `vX.Y.Z`. This workflow:
+#
+# - checks the tag against Cargo.toml and CHANGELOG.md;
+# - runs the slow conformance suites (regex fuzz, differential against
+#   textfsm main and 2.1.1) that pull requests skip;
+# - builds wheels for every platform plus the sdist and tests the artifacts;
+# - publishes to PyPI (trusted publishing), creates the GitHub release from
+#   the version's CHANGELOG.md section and deploys the docs.
+#
+# Lint and the regular tests already passed on the release pull request. A
+# manual run does everything except publish, release and deploy.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    name: check version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tag matches Cargo.toml and CHANGELOG.md
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('Cargo.toml','rb'))['package']['version'])")
+          echo "Cargo.toml: $version"
+          awk -v v="$version" '$1 == "##" && $2 == v {f = 1; next} f && /^## / {exit} f' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then
+            echo "::error::CHANGELOG.md has no section for $version (run make release)"
+            exit 1
+          fi
+          if [ "$REF_TYPE" = tag ] && [ "$REF_NAME" != "v$version" ]; then
+            echo "::error::tag $REF_NAME does not match version $version"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          path: notes.md
+
+  conformance:
+    name: ${{ matrix.name }}
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: regex fuzz (2,000 seeds)
+            suite: fuzz
+          - name: differential (pinned textfsm main and 2.1.1)
+            suite: differential
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      UV_LOCKED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No caches in the release workflow (cache poisoning).
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
+      - run: uv sync --no-default-groups --group test
+      - name: Regex translation fuzz
+        if: matrix.suite == 'fuzz'
+        env:
+          TEXTFSM_FUZZ_SEEDS: "2000"
+        run: uv run --no-sync pytest -q tests/test_regex_fuzz.py
+      - name: Differential test against textfsm main and 2.1.1
+        if: matrix.suite == 'differential'
+        env:
+          SEED: ${{ github.run_id }}
+        run: |
+          git submodule update --init --depth 1  # textfsm main and ntc-templates, pinned
+          git clone --depth 1 --branch v2.1.1 https://github.com/google/textfsm.git textfsm-2.1.1
+          echo "Differential seed: $SEED"
+          .venv/bin/python -P tests/differential.py \
+            --ref textfsm/textfsm/parser.py \
+            --skip-nonparticipating \
+            --templates ntc-templates/ntc_templates/templates \
+            --inputs ntc-templates/tests \
+            --seed "$SEED"
+          .venv/bin/python -P tests/differential.py \
+            --ref textfsm-2.1.1/textfsm/parser.py \
+            --allow-known \
+            --templates ntc-templates/ntc_templates/templates \
+            --inputs ntc-templates/tests \
+            --seed "$SEED"
+
+  wheels:
+    name: wheel (${{ matrix.target }}, ${{ matrix.manylinux || matrix.os }})
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: x86_64, manylinux: auto }
+          - { os: ubuntu-24.04-arm, target: aarch64, manylinux: auto }
+          - { os: ubuntu-latest, target: x86_64, manylinux: musllinux_1_2 }
+          - { os: ubuntu-24.04-arm, target: aarch64, manylinux: musllinux_1_2 }
+          - { os: macos-latest, target: x86_64 }
+          - { os: macos-latest, target: aarch64 }
+          - { os: windows-latest, target: x64 }
+          - { os: windows-11-arm, target: aarch64 }
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # One abi3 wheel for every standard CPython >= 3.11.
+      - uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        with:
+          target: ${{ matrix.target }}
+          manylinux: ${{ matrix.manylinux }}
+          args: --release --out dist
+      # Free-threaded CPython has no stable ABI: one wheel per version
+      # (cp314t, cp315t). Linux builds run in the manylinux/musllinux
+      # container, which ships these interpreters; macOS and Windows get
+      # them from uv.
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        if: ${{ !matrix.manylinux }}
+        with:
+          enable-cache: false
+      - name: Free-threaded interpreters (macOS, Windows)
+        id: ft
+        if: ${{ !matrix.manylinux }}
+        shell: bash
+        run: |
+          uv python install 3.14t 3.15t
+          paths="$(uv python find 3.14t) $(uv python find 3.15t)"
+          # Forward slashes: maturin-action splits `args` like a shell would.
+          echo "interpreters=${paths//\\//}" >> "$GITHUB_OUTPUT"
+      - uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        with:
+          target: ${{ matrix.target }}
+          manylinux: ${{ matrix.manylinux }}
+          args: --release --out dist -i ${{ steps.ft.outputs.interpreters || 'python3.14t python3.15t' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wheel-${{ matrix.os }}-${{ matrix.target }}-${{ matrix.manylinux || 'native' }}
+          path: dist
+
+  sdist:
+    needs: version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        with:
+          command: sdist
+          args: --out dist
+      # Lockfile and cargo config present, no tooling or build output, the
+      # right version (scripts/check_sdist.py).
+      - name: Check the sdist's contents
+        run: python3 scripts/check_sdist.py dist/*.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sdist
+          path: dist
+
+  test-wheels:
+    name: test wheel (${{ matrix.os }}, ${{ matrix.python }})
+    needs: wheels
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest, windows-11-arm]
+        python: ["3.11", "3.15", "3.15t"]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: wheel-*
+          path: dist
+          merge-multiple: true
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
+      # Test the published artifact, not a source build: the venv holds only
+      # the wheel and pytest, and pytest runs against the installed package.
+      - name: Install the wheel
+        shell: bash
+        run: |
+          # `3.15` alone could resolve to 3.15t; ask for the GIL build.
+          [[ "$PYTHON" == *t ]] || PYTHON="$PYTHON+gil"
+          uv venv --python "$PYTHON" "$RUNNER_TEMP/venv"
+          uv pip install --python "$RUNNER_TEMP/venv" --no-index --find-links dist textfsm2
+          uv pip install --python "$RUNNER_TEMP/venv" pytest
+          if [[ "$PYTHON" == *t ]]; then
+            uv pip install --python "$RUNNER_TEMP/venv" gilguard
+          fi
+        env:
+          PYTHON: ${{ matrix.python }}
+      # On free-threaded Python, gilguard fails the run if an import turns the
+      # GIL back on.
+      - name: Test suite against the installed wheel
+        shell: bash
+        env:
+          PYTHON: ${{ matrix.python }}
+        run: |
+          rm -rf python  # make sure nothing imports the source tree
+          args=()
+          if [[ "$PYTHON" == *t ]]; then
+            args=(-p gilguard)
+          fi
+          uv run --python "$RUNNER_TEMP/venv" --no-project python -m pytest -q "${args[@]}" tests
+
+  test-sdist:
+    needs: sdist
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sdist
+          path: dist
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
+      - name: Build and import from the sdist
+        run: |
+          uv venv --python 3.11 "$RUNNER_TEMP/venv"
+          uv pip install --python "$RUNNER_TEMP/venv" dist/*.tar.gz
+          uv run --python "$RUNNER_TEMP/venv" --no-project python -c \
+            "import textfsm2, textfsm2._core; textfsm2.alias_textfsm(); import textfsm; assert textfsm is textfsm2; print(textfsm2.__file__, textfsm2._core.cache_info())"
+
+  publish:
+    name: publish to PyPI
+    if: github.ref_type == 'tag'
+    needs: [conformance, test-wheels, test-sdist]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/textfsm2/
+    permissions:
+      id-token: write  # trusted publishing and PEP 740 attestations
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "{wheel-*,sdist}"
+          path: dist
+          merge-multiple: true
+      - run: ls -l dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  github-release:
+    name: GitHub release
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "{wheel-*,sdist}"
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
+      # The notes are the version's CHANGELOG.md section, impact included.
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" dist/* --verify-tag --notes-file notes.md --title "$TAG"
+
+  docs:
+    name: docs
+    needs: publish
+    uses: ./.github/workflows/docs.yaml # zizmor: ignore[self-repository]
+    permissions:
+      pages: write
+      id-token: write

@@ -1,0 +1,141 @@
+[project]
+name = "textfsm2"
+# The version comes from Cargo.toml (maturin reads it at build time).
+dynamic = ["version"]
+description = "Drop-in replacement for TextFSM with a Rust core: same API, much faster parsing."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [
+    { name = "Ryan Merolle" }
+]
+requires-python = ">=3.11"
+dependencies = []
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Programming Language :: Python :: Free Threading :: 2 - Beta",
+    "Typing :: Typed",
+    "Programming Language :: Rust",
+    "Topic :: Software Development :: Libraries",
+    "Topic :: System :: Networking",
+]
+
+[project.scripts]
+textfsm2 = "textfsm2.parser:main"
+
+[project.urls]
+Homepage = "https://ryanmerolle.github.io/textfsm2/"
+Documentation = "https://ryanmerolle.github.io/textfsm2/"
+Repository = "https://github.com/ryanmerolle/textfsm2"
+Changelog = "https://github.com/ryanmerolle/textfsm2/blob/main/CHANGELOG.md"
+Issues = "https://github.com/ryanmerolle/textfsm2/issues"
+
+[dependency-groups]
+# `uv sync` installs `dev` (everything below) by default. CI installs only the
+# group each job needs, e.g. `uv sync --only-group lint`.
+dev = [
+    "maturin>=1.9,<2",
+    { include-group = "lint" },
+    { include-group = "test" },
+    { include-group = "bench" },
+    { include-group = "reference" },
+]
+lint = [
+    "ruff>=0.17.6",
+    "ty>=0.0.107",
+    "pyrefly>=1.5.0",
+    "prek>=0.5.11",
+    "rumdl>=0.3.5",
+    "typos>=1.52",
+    "zizmor>=1.32",
+    # Type checkers resolve the test suite's imports.
+    { include-group = "test" },
+]
+test = [
+    "pytest>=9.2.0",
+    "coverage>=7.10",
+    # Free-threaded CI runs `pytest -p gilguard`: fails on any import that
+    # re-enables the GIL. Opt-in plugin, inert unless `-p gilguard` is given.
+    "gilguard>=0.2; python_version >= '3.13'",
+]
+bench = [
+    "maturin>=1.9,<2",
+    "astral-dev-toolchain-hyperfine>=2.0.0",
+]
+# Test dependencies of the ntc-templates reference suite.
+reference = [
+    "invoke>=3.0.3",
+    "pyyaml>=6.0.4",
+    "ruamel-yaml>=0.19.1",
+    "tomli>=2.5.0",
+]
+docs = [
+    "zensical>=0.1.3",
+]
+
+[build-system]
+requires = ["maturin>=1.9.3,<2.0"]
+build-backend = "maturin"
+
+[tool.maturin]
+python-source = "python"
+module-name = "textfsm2._core"
+features = ["pyo3/extension-module"]
+# The sdist carries what is needed to build and test the package. Leave out
+# repository tooling, and above all rust-toolchain.toml: rustup would make
+# everyone building from the sdist download that exact toolchain. Cargo.toml's
+# `rust-version` states the minimum instead. scripts/check_sdist.py checks
+# the result (`make sdist`, CI): a new top-level path fails there until it is
+# excluded here or allowed there.
+exclude = [
+    { path = "rust-toolchain.toml", format = "sdist" },
+    { path = ".github/**/*", format = "sdist" },
+    { path = ".devcontainer/**/*", format = "sdist" },
+    { path = ".vscode/**/*", format = "sdist" },
+    { path = "docs/**/*", format = "sdist" },
+    { path = "scripts/**/*", format = "sdist" },
+    { path = "upstream/**/*", format = "sdist" },
+    { path = "textfsm/**/*", format = "sdist" },
+    { path = "ntc-templates/**/*", format = "sdist" },
+    { path = ".gitmodules", format = "sdist" },
+    { path = ".gitignore", format = "sdist" },
+    { path = ".gitattributes", format = "sdist" },
+    { path = "deny.toml", format = "sdist" },
+    { path = "clippy.toml", format = "sdist" },
+    { path = ".python-version", format = "sdist" },
+    { path = ".rumdl.toml", format = "sdist" },
+    { path = "_typos.toml", format = "sdist" },
+    { path = "AGENTS.md", format = "sdist" },
+    { path = "CONTRIBUTING.md", format = "sdist" },
+    { path = "Makefile", format = "sdist" },
+    { path = "prek.toml", format = "sdist" },
+    { path = "pyrefly.toml", format = "sdist" },
+    { path = "ruff.toml", format = "sdist" },
+    { path = "rustfmt.toml", format = "sdist" },
+    { path = "ty.toml", format = "sdist" },
+    { path = "uv.lock", format = "sdist" },
+    { path = "zensical.toml", format = "sdist" },
+]
+
+[tool.uv]
+# Rebuild the extension when Rust sources change.
+cache-keys = [{ file = "pyproject.toml" }, { file = "Cargo.toml" }, { file = "src/**/*.rs" }]
+# Fast incremental profile for the dev install only (pip, sdists and the
+# release workflow do not read [tool.uv]).
+config-settings = { build-args = "--profile=editable" }
+
+exclude-newer = "7 days"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Slow cases are deselected locally; run everything with `pytest -m ''`.
+addopts = ["-m", "not slow"]
+markers = ["slow: takes seconds because the Python reference path is slow"]

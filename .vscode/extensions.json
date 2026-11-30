@@ -1,0 +1,17 @@
+{
+  // Suggested when the repo is opened in VS Code outside the dev container.
+  // Keep in step with .devcontainer/devcontainer.json.
+  "recommendations": [
+    "rust-lang.rust-analyzer",
+    "vadimcn.vscode-lldb",
+    "charliermarsh.ruff",
+    "astral-sh.ty",
+    "ms-python.python",
+    "tamasfe.even-better-toml",
+    "github.vscode-github-actions",
+    "redhat.vscode-yaml",
+    "tekumara.typos-vscode",
+		"meta.pyrefly"
+  ],
+  "unwantedRecommendations": ["ms-python.vscode-pylance"]
+}

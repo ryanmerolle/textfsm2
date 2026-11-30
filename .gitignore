@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+.venv
+.pytest_cache/
+.ruff_cache/
+
+# Rust / maturin
+target/
+python/textfsm2/*.so
+python/textfsm2/*.pyd
+# Keep .cargo/config.toml (project build settings), nothing else there.
+.cargo/*
+!.cargo/config.toml
+
+# Benchmark venvs, worktrees and results (scripts/bench/compare.sh)
+/.bench/
+
+.rumdl_cache/
+
+# Docs site (zensical build)
+/site/
+/.cache/
