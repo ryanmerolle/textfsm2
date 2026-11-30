@@ -10,17 +10,17 @@ ntc-templates 9.4.0 (06fa3338, 2026-11-19).
 
 | Workload | textfsm 2.1.1 | textfsm2 | Speedup | Time saved |
 |---|---:|---:|---:|---:|
-| cisco_ios `show interfaces`: construct + ParseText | 1.65 ms | 0.23 ms | 7.2× | 86.1% |
-| brocade `show interfaces` (3.2k lines): ParseText | 34.3 ms | 3.46 ms | 9.9× | 89.9% |
-| nxos `show ip bgp neighbors` (3.5k lines): ParseText | 17.0 ms | 1.74 ms | 9.7× | 89.7% |
-| nxos `show ip bgp neighbors` (3.5k lines): ParseTextToDicts | 17.1 ms | 1.81 ms | 9.5× | 89.4% |
-| 32 × nxos bgp parses on 4 threads | 563.2 ms | 18.4 ms | 30.7× | 96.7% |
-| ntc-templates `parse_output` (1,906 files, cold cache) | 6.61 s | 812.4 ms | 8.1× | 87.7% |
-| ntc-templates `parse_output` (1,906 files, warm cache) | 6.56 s | 403.4 ms | 16.3× | 93.8% |
-| **Overall (geometric mean across 7 workloads)** | — | — | **11.5×** | **91.3%** |
+| cisco_ios `show interfaces`: construct + ParseText | 1.66 ms | 0.23 ms | 7.1× | 85.9% |
+| brocade `show interfaces` (3.2k lines): ParseText | 34.6 ms | 3.54 ms | 9.8× | 89.8% |
+| nxos `show ip bgp neighbors` (3.5k lines): ParseText | 17.0 ms | 1.79 ms | 9.5× | 89.5% |
+| nxos `show ip bgp neighbors` (3.5k lines): ParseTextToDicts | 17.4 ms | 1.87 ms | 9.3× | 89.3% |
+| 32 × nxos bgp parses on 4 threads | 561.2 ms | 18.6 ms | 30.2× | 96.7% |
+| ntc-templates `parse_output` (1,906 files, cold cache) | 6.45 s | 769.2 ms | 8.4× | 88.1% |
+| ntc-templates `parse_output` (1,906 files, warm cache) | 6.50 s | 399.6 ms | 16.3× | 93.9% |
+| **Overall (geometric mean across 7 workloads)** | — | — | **11.4×** | **91.2%** |
 
 A short-lived process that compiles one template, parses one output, and exits
-takes 61.0 ms against textfsm's 55.6 ms (peak RSS 27.7 MB vs 24.7 MB)
+takes 57.4 ms against textfsm's 58.6 ms (peak RSS 25.0 MB vs 23.1 MB)
 (`scripts/bench/compare.sh -w oneshot`), because each regex is validated by
 CPython and compiled in Rust.
 <!-- bench-table:end -->
@@ -38,21 +38,21 @@ ntc-templates 9.4.0 (06fa3338, 2026-11-19). Lower is better.
 
 | Peak memory | textfsm 2.1.1 | textfsm2 3.15 | Change | textfsm2 3.15t |
 |---|---:|---:|---:|---:|
-| Parsing workloads 1–5 (one process) | 36 MB | 35 MB | -4% | 56 MB |
-| ntc-templates `parse_output` (1,906 files, cold cache) | 52 MB | 98 MB | +89% | 112 MB |
-| ntc-templates `parse_output` (1,906 files, warm cache) | 50 MB | 260 MB | +421% | 273 MB |
-| ntc-templates `parse_output` (1,906 files, warm cache, 4 threads) | 52 MB | 269 MB | +413% | 307 MB |
+| Parsing workloads 1–5 (one process) | 38 MB | 35 MB | -7% | 47 MB |
+| ntc-templates `parse_output` (1,906 files, cold cache) | 51 MB | 98 MB | +90% | 106 MB |
+| ntc-templates `parse_output` (1,906 files, warm cache) | 49 MB | 258 MB | +425% | 267 MB |
+| ntc-templates `parse_output` (1,906 files, warm cache, 4 threads) | 52 MB | 266 MB | +406% | 300 MB |
 
 | CPU time | textfsm 2.1.1 | textfsm2 3.15 | Change | textfsm2 3.15t |
 |---|---:|---:|---:|---:|
-| cisco_ios `show interfaces`: construct + ParseText | 1.65 ms | 0.23 ms | -86% | 0.23 ms |
-| brocade `show interfaces` (3.2k lines): ParseText | 34.3 ms | 3.46 ms | -90% | 3.43 ms |
-| nxos `show ip bgp neighbors` (3.5k lines): ParseText | 17.0 ms | 1.74 ms | -90% | 1.76 ms |
-| nxos `show ip bgp neighbors` (3.5k lines): ParseTextToDicts | 17.1 ms | 1.81 ms | -89% | 1.78 ms |
-| 32 × nxos bgp parses on 4 threads | 564.5 ms | 68.9 ms | -88% | 67.4 ms |
-| ntc-templates `parse_output` (1,906 files, cold cache) | 6.55 s | 807.5 ms | -88% | 792.7 ms |
-| ntc-templates `parse_output` (1,906 files, warm cache) | 6.55 s | 399.7 ms | -94% | 427.8 ms |
-| ntc-templates `parse_output` (1,906 files, warm cache, 4 threads) | 6.90 s | 540.0 ms | -92% | 521.1 ms |
+| cisco_ios `show interfaces`: construct + ParseText | 1.66 ms | 0.23 ms | -86% | 0.23 ms |
+| brocade `show interfaces` (3.2k lines): ParseText | 34.6 ms | 3.54 ms | -90% | 3.38 ms |
+| nxos `show ip bgp neighbors` (3.5k lines): ParseText | 17.0 ms | 1.79 ms | -89% | 1.72 ms |
+| nxos `show ip bgp neighbors` (3.5k lines): ParseTextToDicts | 17.4 ms | 1.87 ms | -89% | 1.79 ms |
+| 32 × nxos bgp parses on 4 threads | 562.1 ms | 70.0 ms | -88% | 72.8 ms |
+| ntc-templates `parse_output` (1,906 files, cold cache) | 6.45 s | 769.2 ms | -88% | 791.2 ms |
+| ntc-templates `parse_output` (1,906 files, warm cache) | 6.50 s | 399.5 ms | -94% | 422.6 ms |
+| ntc-templates `parse_output` (1,906 files, warm cache, 4 threads) | 6.95 s | 530.5 ms | -92% | 502.9 ms |
 
 The warm-cache rows keep up to 2,048 compiled templates in memory
 (`TEXTFSM_CACHE_SIZE=2048`); that cache is where most of the extra memory goes.
@@ -75,14 +75,14 @@ textfsm2 on free-threaded CPython 3.15.2 (3.15t) against standard CPython
 
 | Workload | Standard 3.15 | Free-threaded 3.15t | 3.15t vs 3.15 |
 |---|---:|---:|---:|
-| cisco_ios `show interfaces`: construct + ParseText | 0.23 ms | 0.23 ms | 0.99× ✓ |
-| brocade `show interfaces` (3.2k lines): ParseText | 3.46 ms | 3.43 ms | 1.01× ✓ |
-| nxos `show ip bgp neighbors` (3.5k lines): ParseText | 1.74 ms | 1.76 ms | 0.99× ✓ |
-| nxos `show ip bgp neighbors` (3.5k lines): ParseTextToDicts | 1.81 ms | 1.78 ms | 1.02× ✓ |
-| 32 × nxos bgp parses on 4 threads | 18.4 ms | 17.7 ms | 1.04× ✓ |
-| ntc-templates `parse_output` (1,906 files, cold cache) | 812.4 ms | 793.3 ms | 1.02× ✓ |
-| ntc-templates `parse_output` (1,906 files, warm cache) | 403.4 ms | 436.4 ms | 0.92× ✗ |
-| ntc-templates `parse_output` (1,906 files, warm cache, 4 threads) | 374.7 ms | 179.6 ms | 2.09× ✓ |
+| cisco_ios `show interfaces`: construct + ParseText | 0.23 ms | 0.23 ms | 1.02× ✓ |
+| brocade `show interfaces` (3.2k lines): ParseText | 3.54 ms | 3.38 ms | 1.05× ✓ |
+| nxos `show ip bgp neighbors` (3.5k lines): ParseText | 1.79 ms | 1.72 ms | 1.04× ✓ |
+| nxos `show ip bgp neighbors` (3.5k lines): ParseTextToDicts | 1.87 ms | 1.79 ms | 1.04× ✓ |
+| 32 × nxos bgp parses on 4 threads | 18.6 ms | 19.0 ms | 0.98× ✓ |
+| ntc-templates `parse_output` (1,906 files, cold cache) | 769.2 ms | 791.3 ms | 0.97× ✓ |
+| ntc-templates `parse_output` (1,906 files, warm cache) | 399.6 ms | 422.7 ms | 0.95× ✗ |
+| ntc-templates `parse_output` (1,906 files, warm cache, 4 threads) | 365.2 ms | 166.8 ms | 2.19× ✓ |
 <!-- bench-ft:end -->
 
 ## Notes
