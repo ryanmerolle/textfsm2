@@ -131,8 +131,8 @@ jobs:
         with:
           command: sdist
           args: --out dist
-      # A new top-level file must be excluded in pyproject.toml or allowed in
-      # the script; catches it here rather than at release time.
+      # Checks the allowlist (Cargo.toml's `include`) still gives the sdist
+      # it should; catches a mistake here rather than at release time.
       - run: python3 scripts/check_sdist.py dist/*.tar.gz
 
   test:

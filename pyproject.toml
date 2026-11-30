@@ -89,41 +89,6 @@ build-backend = "maturin"
 python-source = "python"
 module-name = "textfsm2._core"
 features = ["pyo3/extension-module"]
-# The sdist carries what is needed to build and test the package. Leave out
-# repository tooling, and above all rust-toolchain.toml: rustup would make
-# everyone building from the sdist download that exact toolchain. Cargo.toml's
-# `rust-version` states the minimum instead. scripts/check_sdist.py checks
-# the result (`make sdist`, CI): a new top-level path fails there until it is
-# excluded here or allowed there.
-exclude = [
-    { path = "rust-toolchain.toml", format = "sdist" },
-    { path = ".github/**/*", format = "sdist" },
-    { path = ".devcontainer/**/*", format = "sdist" },
-    { path = ".vscode/**/*", format = "sdist" },
-    { path = "docs/**/*", format = "sdist" },
-    { path = "scripts/**/*", format = "sdist" },
-    { path = "upstream/**/*", format = "sdist" },
-    { path = "textfsm/**/*", format = "sdist" },
-    { path = "ntc-templates/**/*", format = "sdist" },
-    { path = ".gitmodules", format = "sdist" },
-    { path = ".gitignore", format = "sdist" },
-    { path = ".gitattributes", format = "sdist" },
-    { path = "deny.toml", format = "sdist" },
-    { path = "clippy.toml", format = "sdist" },
-    { path = ".python-version", format = "sdist" },
-    { path = ".rumdl.toml", format = "sdist" },
-    { path = "_typos.toml", format = "sdist" },
-    { path = "AGENTS.md", format = "sdist" },
-    { path = "CONTRIBUTING.md", format = "sdist" },
-    { path = "Makefile", format = "sdist" },
-    { path = "prek.toml", format = "sdist" },
-    { path = "pyrefly.toml", format = "sdist" },
-    { path = "ruff.toml", format = "sdist" },
-    { path = "rustfmt.toml", format = "sdist" },
-    { path = "ty.toml", format = "sdist" },
-    { path = "uv.lock", format = "sdist" },
-    { path = "zensical.toml", format = "sdist" },
-]
 
 [tool.uv]
 # Rebuild the extension when Rust sources change.

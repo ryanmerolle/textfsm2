@@ -43,8 +43,8 @@ wall time, CPU time, peak memory, free-threaded vs standard, and coverage.
 - `make deny`: `cargo deny check` against `deny.toml` (advisories, licenses,
   duplicate crates); CI's `deny` job
 - `make sdist`: build the sdist and check its contents
-  (`scripts/check_sdist.py`; CI's `sdist` job). A new top-level file must be
-  excluded in pyproject.toml's `[tool.maturin]` or allowed in the script
+  (`scripts/check_sdist.py`; CI's `sdist` job). The sdist is an allowlist,
+  `include` in Cargo.toml's `[package]`: new files stay out unless added there
 - `make release VERSION=X.Y.Z`: prepare a release (`scripts/release.py`)
 - `make refs`: check out the reference submodules `textfsm/` and
   `ntc-templates/` (pinned commits, bumped monthly by Dependabot) and install

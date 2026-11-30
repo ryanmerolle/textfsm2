@@ -4,15 +4,15 @@
 
 The sdist is what people (and distributions) build textfsm2 from, so it has
 to be the build that was tested: the lockfile, the cargo config and every
-source file. It also ships the tests, so packagers can run them. Repository
-tooling stays out: `exclude` in pyproject.toml's [tool.maturin] decides that,
-and this script fails when the two disagree.
+source file. It also ships the tests, so packagers can run them. What goes in
+is an allowlist, `include` in Cargo.toml's [package] (maturin adds python/,
+pyproject.toml, the README and the license files itself), so repository
+tooling stays out without being named; this script checks the result.
 
 Checks:
 
-1. Top-level entries are exactly ALLOWED_TOP: a new top-level file or
-   directory fails until it is either allowed here or excluded in
-   pyproject.toml.
+1. Top-level entries are exactly ALLOWED_TOP, which mirrors Cargo.toml's
+   `include` (plus what maturin adds): when one changes, change the other.
 2. REQUIRED files are present.
 3. Every git-tracked file under src/ and python/ is present (when run in a
    git checkout).
@@ -105,8 +105,8 @@ def check(sdist: Path) -> list[str]:
   top = {f.split('/', 1)[0] for f in files}
   for name in sorted(top - ALLOWED_TOP):
     problems.append(
-      f'unexpected top-level entry {name!r}: add it to ALLOWED_TOP in '
-      'scripts/check_sdist.py or to [tool.maturin] exclude in pyproject.toml'
+      f'unexpected top-level entry {name!r}: remove it from `include` in '
+      'Cargo.toml, or add it to ALLOWED_TOP in scripts/check_sdist.py'
     )
   problems += [f'missing {name}' for name in REQUIRED if name not in files]
   sources = tracked_sources()
