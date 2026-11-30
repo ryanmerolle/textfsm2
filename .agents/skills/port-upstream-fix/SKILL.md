@@ -32,7 +32,7 @@ development branch is named `master` on GitHub; the project's docs call it
 "main". Fetch what you need:
 
 ```sh
-git -C reference/textfsm fetch --depth 50 origin master
+git -C reference/textfsm fetch origin master   # full history: lists every change
 git -C reference/textfsm log --oneline HEAD..FETCH_HEAD   # what is new
 git -C reference/textfsm show <sha>                        # one change
 ```
