@@ -227,15 +227,18 @@ def check_template(path):
             # Some templates backtrack catastrophically in CPython's re on
             # foreign input (e.g. '^(\\s*-*)*\\s*$'); the reference would take
             # minutes, so such combinations are skipped (sre checks signals).
-            signal.signal(signal.SIGALRM, _alarm)
-            signal.setitimer(signal.ITIMER_REAL, args.budget)
+            # The budget is this process's CPU time (ITIMER_PROF), not wall
+            # time, so busy parallel workers or a loaded runner do not push a
+            # combination over it: the same ones are skipped with any --jobs.
+            signal.signal(signal.SIGPROF, _alarm)
+            signal.setitimer(signal.ITIMER_PROF, args.budget)
             try:
                 a = run_one(ref, variant, inputs, scenario, skip)
             except Deadline:
                 result.timeouts += 1
                 continue
             finally:
-                signal.setitimer(signal.ITIMER_REAL, 0)
+                signal.setitimer(signal.ITIMER_PROF, 0)
             b = run_one(textfsm, variant, inputs, scenario, skip)
             result.checked += 1
             if a != b and args.allow_known and known_divergence(variant):
@@ -273,7 +276,7 @@ def main(argv=None):
         "--budget",
         type=float,
         default=5.0,
-        help="seconds allowed for the reference per combination",
+        help="CPU seconds allowed for the reference per combination",
     )
     ap.add_argument(
         "--jobs",
@@ -303,7 +306,7 @@ def main(argv=None):
         results = executor.map(check_template, templates)
     else:
         results = map(check_template, templates)
-    stopped_early = False
+    completed = False
     try:
         for result in results:
             total.checked += result.checked
@@ -314,17 +317,19 @@ def main(argv=None):
                 print(line)
             if total.failures > 20:
                 print("too many failures")
-                stopped_early = True
                 return 1
+        completed = True
     finally:
         if executor is not None:
-            # After an early stop, do not wait for the templates still running
-            # (one can take a minute when the reference keeps hitting --budget).
-            # terminate_workers() is Python 3.14+ and must come before shutdown(),
-            # which forgets the workers; older Pythons let them finish.
-            if stopped_early and hasattr(executor, "terminate_workers"):
+            # Unless every template finished, do not wait for the ones still
+            # running (one can take a minute when the reference keeps hitting
+            # --budget): too many mismatches, Ctrl-C or any error lands here.
+            # terminate_workers() is Python 3.14+ and must come before
+            # shutdown(), which forgets the workers; older Pythons let them
+            # finish.
+            if not completed and hasattr(executor, "terminate_workers"):
                 executor.terminate_workers()
-            executor.shutdown(wait=not stopped_early, cancel_futures=True)
+            executor.shutdown(wait=completed, cancel_futures=True)
     print(
         f"checked {total.checked} template/scenario combinations, "
         f"{total.failures} mismatches, {total.known} known divergences, "
