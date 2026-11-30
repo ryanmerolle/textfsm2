@@ -28,7 +28,9 @@ Initial release of `textfsm2`:
 
 ### Impact
 
-Measured with release builds.
+Measured with release builds in the benchmark gate run recorded in
+`scripts/bench/results/`. The README and docs numbers come from a separate
+`scripts/bench/update_docs.py` run, so they can differ slightly.
 
 #### Coverage
 

@@ -45,7 +45,9 @@ wall time, CPU time, peak memory, free-threaded vs standard, and coverage.
 - `make sdist`: build the sdist and check its contents
   (`scripts/check_sdist.py`; CI's `sdist` job). The sdist is an allowlist,
   `include` in Cargo.toml's `[package]`: new files stay out unless added there
-- `make release VERSION=X.Y.Z`: prepare a release (`scripts/release.py`)
+- `make release VERSION=X.Y.Z`: prepare a release (`scripts/release.py`).
+  The full procedure, including the review of the release pull request, is
+  in CONTRIBUTING.md, "Release (maintainers)" (skill: `.agents/skills/release`)
 - `make refs`: check out the reference submodules `reference/textfsm/` and
   `reference/ntc-templates/` (pinned commits, bumped monthly by Dependabot)
   and install ntc-templates; needed for the reference suites, benchmarks and

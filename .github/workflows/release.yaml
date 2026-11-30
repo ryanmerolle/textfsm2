@@ -305,6 +305,10 @@ jobs:
     name: docs
     needs: publish
     uses: ./.github/workflows/docs.yaml # zizmor: ignore[self-repository]
+    # A called workflow's jobs get at most what this job grants, and GitHub
+    # rejects the whole run at startup otherwise: docs.yaml's build job checks
+    # out the repo (contents: read), its deploy job needs pages and id-token.
     permissions:
+      contents: read
       pages: write
       id-token: write

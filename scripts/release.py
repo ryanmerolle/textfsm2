@@ -151,9 +151,16 @@ def update_changelog(version: str, impact_md: str, base_label: str | None) -> No
     start, end, notes = unreleased_section(text)
     date = datetime.now(UTC).date().isoformat()
     compared = (
-        f"Compared with {base_label}, measured with release builds."
+        f"Compared with {base_label}, measured with release builds"
         if base_label
-        else "Measured with release builds."
+        else "Measured with release builds"
+    )
+    # The README and docs are refreshed by a separate update_docs.py run, so
+    # say which run these numbers are from: they differ by run-to-run noise.
+    compared += (
+        " in the benchmark gate run recorded in `scripts/bench/results/`. The "
+        "README and docs numbers come from a separate `scripts/bench/update_docs.py` "
+        "run, so they can differ slightly."
     )
     section = (
         f"{UNRELEASED}\n\n"

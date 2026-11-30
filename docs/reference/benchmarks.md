@@ -21,8 +21,7 @@ ntc-templates 9.4.0 (06fa3338, 2026-11-19).
 
 A short-lived process that compiles one template, parses one output, and exits
 takes 57.4 ms against textfsm's 58.6 ms (peak RSS 25.0 MB vs 23.1 MB)
-(`scripts/bench/compare.sh -w oneshot`), because each regex is validated by
-CPython and compiled in Rust.
+(`scripts/bench/compare.sh -w oneshot`).
 <!-- bench-table:end -->
 
 ## Resource usage

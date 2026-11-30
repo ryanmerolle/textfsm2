@@ -170,6 +170,35 @@ the run in `scripts/bench/results/`, and commits it all on a branch. If any
 step fails, including the gate (`ARGS=--no-gate` to release anyway), it
 restores the files it changed.
 
+Before merging the release pull request, review what `make release`
+generated, since none of it is checked by a test:
+
+1. **Unresolved review threads.** Resolve or answer every bot and reviewer
+   thread on the pull request (for example, `/coderabbit:autofix` in Claude
+   Code).
+2. **Generated prose matches its numbers.** Read the `bench-*` blocks in
+   `README.md`, `docs/index.md` and `docs/reference/benchmarks.md` against
+   their tables. A sentence that explains a slowdown or claims "as fast or
+   faster" must still be true. Wording problems are fixed in
+   `scripts/bench/update_docs.py`, then the docs are regenerated from the same
+   run with `uv run --no-sync python scripts/bench/update_docs.py --from-json
+   .bench/results/summary.json` (no new measurement). Never edit a `bench-*`
+   block by hand.
+3. **Changelog against docs.** The `### Impact` section of `CHANGELOG.md`
+   comes from the gate run (`scripts/bench/results/`), and the docs come from
+   a separate `update_docs.py` run, so their figures differ within noise. Any
+   larger gap means one of the runs went wrong: rerun `make release`.
+4. **Goals still hold.** Any ✗ in the free-threaded or performance tables
+   misses a goal (README, "Goals"). Either fix it before tagging, or say so in
+   the pull request and confirm that the floor that let it pass in
+   `scripts/bench/gate.py` has its measurement and reason.
+5. **Version agrees.** The version in `Cargo.toml`, the `## X.Y.Z` heading in
+   `CHANGELOG.md` and the branch name all match. `release.yaml` checks the
+   tag against the first two.
+6. **Checks pass.** CI is green (`ci-success`), and for any fix made on the
+   branch, `uv run --no-sync prek run --all-files` and
+   `uv run --no-sync pytest` pass locally.
+
 The tag starts `.github/workflows/release.yaml`, which runs the slow
 conformance suites, builds and tests the wheels, publishes to PyPI, creates
 the GitHub release from the changelog section, and deploys the docs.
