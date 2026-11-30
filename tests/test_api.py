@@ -501,6 +501,9 @@ def test_state_dfa_and_parse_text_to_dicts_fast_path():
   assert t._result == [['one', 'two'], ['three', '']]
 
 
+# `[[a]` below is a deliberate edge case; CPython warns that it may become a
+# nested set in a future version.
+@pytest.mark.filterwarnings('ignore:Possible nested set:FutureWarning')
 def test_validate_fast_parity_with_cpython():
   patterns = [
     r'(?P<A>\w+)\s+(?:foo|bar){1,3}?\.[a-z0-9_-]+$',

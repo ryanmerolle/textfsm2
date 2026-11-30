@@ -32,7 +32,17 @@ def _upstream_cwd(monkeypatch):
   monkeypatch.chdir(HERE)
 
 
+# testCopy compiles upstream's index data as is, including CliTable's
+# completion syntax (`sh[[ow]]`), which CPython warns may become a nested set.
+# textfsm raises the same warning; it is not ours to fix in vendored code.
+NESTED_SET_WARNING_TESTS = frozenset(('testCopy',))
+
+
 def pytest_collection_modifyitems(config, items):
+  for item in items:
+    if str(item.path).startswith(HERE) and item.name in NESTED_SET_WARNING_TESTS:
+      item.add_marker(pytest.mark.filterwarnings(
+          'ignore:Possible nested set:FutureWarning'))
   if textfsm.TextFSM.SKIP_NONPARTICIPATING_GROUPS:
     return
   for item in items:
