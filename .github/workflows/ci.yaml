@@ -167,6 +167,8 @@ jobs:
       # On free-threaded Python, gilguard fails the run if any import turns
       # the GIL back on (tests/test_free_threading.py checks the results).
       - name: pytest
+        # Bash on every OS: Windows runners default to PowerShell.
+        shell: bash
         env:
           PYTHON: ${{ matrix.python }}
         run: |

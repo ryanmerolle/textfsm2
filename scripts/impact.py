@@ -194,6 +194,24 @@ def _llvm_cov_env(src: Path) -> dict[str, str] | None:
   return env
 
 
+def _rust_test_env(env: dict[str, str]) -> dict[str, str]:
+  """`env` for `cargo test`, whose binary links libpython.
+
+  PyO3 links the test binary against the `python3` it finds first; pin it to
+  the interpreter running this script. A uv-managed Python keeps its shared
+  libpython in its own lib/ directory, outside the loader's search path on
+  Linux, so add that directory (macOS records the full path instead).
+  """
+  env = dict(env)
+  env['PYO3_PYTHON'] = sys.executable
+  if sys.platform.startswith('linux'):
+    libdir = str(Path(sys.base_prefix) / 'lib')
+    env['LD_LIBRARY_PATH'] = os.pathsep.join(
+      p for p in (libdir, env.get('LD_LIBRARY_PATH')) if p
+    )
+  return env
+
+
 def _test_requirements() -> Path:
   reqs = WORK / 'test-requirements.txt'
   reqs.parent.mkdir(parents=True, exist_ok=True)
@@ -286,7 +304,7 @@ def measure_coverage(src: Path, name: str) -> dict[str, Any]:
   }
 
   if cov_env is not None:
-    _run(['cargo', 'test', '--lib', '-q'], cwd=src, env=cov_env)
+    _run(['cargo', 'test', '--lib', '-q'], cwd=src, env=_rust_test_env(cov_env))
     rust_json = WORK / f'llvm-cov-{name}.json'
     _run(
       [
