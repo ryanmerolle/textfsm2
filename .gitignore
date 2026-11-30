@@ -25,3 +25,7 @@ python/textfsm2/*.pyd
 # Docs site (zensical build)
 /site/
 /.cache/
+
+.DS_Store
+._*
+Thumbs.db

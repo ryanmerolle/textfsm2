@@ -19,12 +19,12 @@ import argparse
 import glob
 import importlib.util
 import io
-import multiprocessing
 import os
 import random
 import re
 import signal
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 
 import textfsm2 as textfsm
@@ -101,7 +101,7 @@ def run_one(module, template_text, inputs, scenario, skip):
   return log
 
 
-NON_ASCII = ['é', ' ', ' ', 'İ', 'K', '²', '́', '　', ' ', '\x1f', 'ß', '一']
+NON_ASCII = ['é', ' ', '', 'İ', 'K', '²', '́', '　', ' ', '\x1f', 'ß', '一']
 
 
 def mutate_text(rng, text):
@@ -297,15 +297,22 @@ def main(argv=None):
     templates = templates[: args.limit]
   jobs = args.jobs or os.cpu_count() or 1
 
+  # Set up in this process first, also before starting workers: bad inputs
+  # (a missing reference, an undecodable .raw file) fail here with their own
+  # error instead of inside every worker.
+  _setup(args)
   total = Result()
-  pool = None
+  executor = None
   if jobs > 1:
-    pool = multiprocessing.Pool(jobs, initializer=_setup, initargs=(args,))
-    # In template order, as each finishes, so reports read like a serial run.
-    results = pool.imap(check_template, templates)
+    # Not multiprocessing.Pool: it replaces a worker whose initializer fails,
+    # forever, and waits forever on a worker that died. ProcessPoolExecutor
+    # raises BrokenProcessPool here in both cases.
+    executor = ProcessPoolExecutor(jobs, initializer=_setup, initargs=(args,))
+    # Results arrive in template order, so reports read like a serial run.
+    results = executor.map(check_template, templates)
   else:
-    _setup(args)
     results = map(check_template, templates)
+  stopped_early = False
   try:
     for result in results:
       total.checked += result.checked
@@ -316,10 +323,17 @@ def main(argv=None):
         print(line)
       if total.failures > 20:
         print('too many failures')
+        stopped_early = True
         return 1
   finally:
-    if pool is not None:
-      pool.terminate()
+    if executor is not None:
+      # After an early stop, do not wait for the templates still running
+      # (one can take a minute when the reference keeps hitting --budget).
+      # terminate_workers() is Python 3.14+ and must come before shutdown(),
+      # which forgets the workers; older Pythons let them finish.
+      if stopped_early and hasattr(executor, 'terminate_workers'):
+        executor.terminate_workers()
+      executor.shutdown(wait=not stopped_early, cancel_futures=True)
   print(
     f'checked {total.checked} template/scenario combinations, '
     f'{total.failures} mismatches, {total.known} known divergences, '
