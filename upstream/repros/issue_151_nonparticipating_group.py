@@ -14,29 +14,23 @@ import io
 from types import ModuleType
 
 ISSUE = 151
-TITLE = 'Non-participating alternation group assigns None'
+TITLE = "Non-participating alternation group assigns None"
 EXPECTED = {
-  '2.1.1': "[[['one', None], '']]",
-  'main': "[[['one'], '']]",
-  'textfsm2': "[[['one', None], '']]",
-  'textfsm2-opt-in': "[[['one'], '']]",
+    "2.1.1": "[[['one', None], '']]",
+    "main": "[[['one'], '']]",
+    "textfsm2": "[[['one', None], '']]",
+    "textfsm2-opt-in": "[[['one'], '']]",
 }
 
 # From upstream's testAlternationWithoutValueGroup.
-TEMPLATE = (
-  'Value List boo (on.)\n'
-  'Value hoo (tw.)\n\n'
-  'Start\n'
-  '  ^$boo\n'
-  '  ^$boo|zz -> Next.Record\n'
-)
+TEMPLATE = "Value List boo (on.)\nValue hoo (tw.)\n\nStart\n  ^$boo\n  ^$boo|zz -> Next.Record\n"
 
 
 def observe(textfsm: ModuleType) -> str:
-  return repr(textfsm.TextFSM(io.StringIO(TEMPLATE)).ParseText('one\nzz'))
+    return repr(textfsm.TextFSM(io.StringIO(TEMPLATE)).ParseText("one\nzz"))
 
 
-if __name__ == '__main__':
-  import _impl
+if __name__ == "__main__":
+    import _impl
 
-  print(observe(_impl.load()))
+    print(observe(_impl.load()))

@@ -9,17 +9,17 @@ free-threaded one. CI also runs the whole suite there under
 
 import importlib.metadata
 import io
-import os
 import sys
 import sysconfig
 import threading
+from pathlib import Path
 
-import textfsm2
 import pytest
+import textfsm2
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-NTC = os.path.join(ROOT, 'ntc-templates')
-FREE_THREADED = bool(sysconfig.get_config_var('Py_GIL_DISABLED'))
+ROOT = Path(__file__).resolve().parents[1]
+NTC = ROOT / "reference" / "ntc-templates"
+FREE_THREADED = bool(sysconfig.get_config_var("Py_GIL_DISABLED"))
 
 TEMPLATE = """\
 Value Required INTERFACE (\\S+)
@@ -34,102 +34,96 @@ Start
 
 
 def _text(n: int) -> str:
-  lines = []
-  for i in range(n):
-    lines.append(f'eth{i} is {"up" if i % 3 else "down"}')
-    lines.extend(f'  inet 10.{i % 250}.{j}.1' for j in range(i % 4))
-  lines.append('end is down')
-  return '\n'.join(lines) + '\n'
+    lines = []
+    for i in range(n):
+        lines.append(f"eth{i} is {'up' if i % 3 else 'down'}")
+        lines.extend(f"  inet 10.{i % 250}.{j}.1" for j in range(i % 4))
+    lines.append("end is down")
+    return "\n".join(lines) + "\n"
 
 
 def _run_threads(fn, count: int) -> list:
-  results = [None] * count
-  errors = []
-  start = threading.Barrier(count)
+    results = [None] * count
+    errors = []
+    start = threading.Barrier(count)
 
-  def Work(idx: int) -> None:
-    try:
-      start.wait()
-      results[idx] = fn(idx)
-    except BaseException as exc:  # noqa: BLE001 - re-raised below
-      errors.append(exc)
+    def Work(idx: int) -> None:
+        try:
+            start.wait()
+            results[idx] = fn(idx)
+        except BaseException as exc:  # noqa: BLE001 - re-raised below
+            errors.append(exc)
 
-  workers = [threading.Thread(target=Work, args=(i,)) for i in range(count)]
-  for w in workers:
-    w.start()
-  for w in workers:
-    w.join()
-  if errors:
-    raise errors[0]
-  return results
+    workers = [threading.Thread(target=Work, args=(i,)) for i in range(count)]
+    for w in workers:
+        w.start()
+    for w in workers:
+        w.join()
+    if errors:
+        raise errors[0]
+    return results
 
 
-@pytest.mark.skipif(not FREE_THREADED, reason='needs a free-threaded build')
+@pytest.mark.skipif(not FREE_THREADED, reason="needs a free-threaded build")
 def test_gil_stays_disabled():
-  import textfsm2._core  # noqa: F401 - the import is the test
+    import textfsm2._core
 
-  textfsm2.alias_textfsm()
-  textfsm2.TextFSM(io.StringIO(TEMPLATE)).ParseText(_text(5))
-  assert not sys._is_gil_enabled()  # ty: ignore[missing-attribute]  # 3.13+
+    textfsm2.alias_textfsm()
+    textfsm2.TextFSM(io.StringIO(TEMPLATE)).ParseText(_text(5))
+    assert not sys._is_gil_enabled()  # ty: ignore[missing-attribute]  # 3.13+
 
 
 def test_threads_match_sequential_parse():
-  """Many threads share the template cache and parse concurrently."""
-  texts = [_text(n) for n in range(1, 41)]
-  expected = [
-    textfsm2.TextFSM(io.StringIO(TEMPLATE)).ParseText(t) for t in texts
-  ]
+    """Many threads share the template cache and parse concurrently."""
+    texts = [_text(n) for n in range(1, 41)]
+    expected = [textfsm2.TextFSM(io.StringIO(TEMPLATE)).ParseText(t) for t in texts]
 
-  def Parse(idx: int) -> list:
-    out = []
-    for _ in range(5):
-      for text in texts[idx % 4 :: 4]:
-        out.append(textfsm2.TextFSM(io.StringIO(TEMPLATE)).ParseText(text))
-    return out
+    def Parse(idx: int) -> list:
+        out = []
+        for _ in range(5):
+            for text in texts[idx % 4 :: 4]:
+                out.append(textfsm2.TextFSM(io.StringIO(TEMPLATE)).ParseText(text))
+        return out
 
-  for idx, got in enumerate(_run_threads(Parse, 8)):
-    want = [r for r in expected[idx % 4 :: 4]] * 5
-    assert got == want
+    for idx, got in enumerate(_run_threads(Parse, 8)):
+        want = list(expected[idx % 4 :: 4]) * 5
+        assert got == want
 
 
 def _ntc_installed() -> bool:
-  try:
-    importlib.metadata.version('ntc_templates')
-  except importlib.metadata.PackageNotFoundError:
-    return False
-  return os.path.isfile(os.path.join(NTC, 'pyproject.toml'))
+    try:
+        importlib.metadata.version("ntc_templates")
+    except importlib.metadata.PackageNotFoundError:
+        return False
+    return (NTC / "pyproject.toml").is_file()
 
 
 @pytest.mark.skipif(
-  not _ntc_installed(),
-  reason='ntc-templates not checked out and installed (make refs)',
+    not _ntc_installed(),
+    reason="ntc-templates not checked out and installed (make refs)",
 )
 def test_threads_match_sequential_ntc_templates():
-  """ntc-templates parse_output from 8 threads equals a sequential run."""
-  import glob
+    """ntc-templates parse_output from 8 threads equals a sequential run."""
+    textfsm2.alias_textfsm()
+    from ntc_templates.parse import parse_output
 
-  textfsm2.alias_textfsm()
-  from ntc_templates.parse import parse_output
+    cases = []
+    # Sorted as strings, as before pathlib, so cases[::4] picks the same files.
+    for raw in sorted((NTC / "tests").glob("*/*/*.raw"), key=str):
+        plat, command = raw.relative_to(NTC / "tests").parts[:2]
+        cases.append((plat, " ".join(command.split("_")), raw.read_text(encoding="utf-8")))
+    cases = cases[::4]  # a quarter of the corpus keeps this test quick
 
-  cases = []
-  for raw in sorted(glob.glob(os.path.join(NTC, 'tests', '*', '*', '*.raw'))):
-    plat, command = os.path.relpath(raw, os.path.join(NTC, 'tests')).split(
-      os.sep
-    )[:2]
-    with open(raw, encoding='utf-8') as f:
-      cases.append((plat, ' '.join(command.split('_')), f.read()))
-  cases = cases[::4]  # a quarter of the corpus keeps this test quick
+    expected = [parse_output(platform=p, command=c, data=d) for p, c, d in cases]
 
-  expected = [parse_output(platform=p, command=c, data=d) for p, c, d in cases]
+    def Parse(idx: int) -> dict:
+        return {
+            j: parse_output(platform=p, command=c, data=d)
+            for j, (p, c, d) in enumerate(cases)
+            if j % 8 == idx
+        }
 
-  def Parse(idx: int) -> dict:
-    return {
-      j: parse_output(platform=p, command=c, data=d)
-      for j, (p, c, d) in enumerate(cases)
-      if j % 8 == idx
-    }
-
-  merged = {}
-  for part in _run_threads(Parse, 8):
-    merged.update(part)
-  assert [merged[j] for j in range(len(cases))] == expected
+    merged = {}
+    for part in _run_threads(Parse, 8):
+        merged.update(part)
+    assert [merged[j] for j in range(len(cases))] == expected

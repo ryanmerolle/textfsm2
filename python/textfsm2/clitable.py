@@ -30,566 +30,555 @@ import os
 import re
 import threading
 from collections.abc import Callable, Iterable
-from typing import IO, Any
+from typing import IO, Any, ClassVar
 
 import textfsm2 as textfsm
 from textfsm2 import texttable
 
-
-_LITERAL_INDEX_RE = re.compile(r'^[A-Za-z0-9_-]+$')
+_LITERAL_INDEX_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
 class Error(Exception):
-  """Base class for errors."""
+    """Base class for errors."""
 
 
 class IndexTableError(Error):
-  """General IndexTable error."""
+    """General IndexTable error."""
 
 
 class CliTableError(Error):  # pylint: disable=g-bad-exception-name
-  """General CliTable error."""
+    """General CliTable error."""
 
 
-class IndexTable(object):
-  """Class that reads and stores comma-separated values as a TextTable.
+class IndexTable:
+    """Class that reads and stores comma-separated values as a TextTable.
 
-  Stores a compiled regexp of the value for efficient matching.
+    Stores a compiled regexp of the value for efficient matching.
 
-  Includes functions to preprocess Columns (both compiled and uncompiled).
+    Includes functions to preprocess Columns (both compiled and uncompiled).
 
-  Attributes:
-    index: TextTable, the index file parsed into a texttable.
-    compiled: TextTable, the table but with compiled regexp for each field.
-  """
-
-  def __init__(self, preread: Callable[[str, Any], Any] | None = None,
-               precompile: Callable[[str, Any], Any] | None = None,
-               file_path: str | None = None) -> None:
-    """Create new IndexTable object.
-
-    Args:
-      preread: func, Pre-processing, applied to each field as it is read.
-      precompile: func, Pre-compilation, applied to each field before compiling.
-      file_path: String, Location of file to use as input.
+    Attributes:
+      index: TextTable, the index file parsed into a texttable.
+      compiled: TextTable, the table but with compiled regexp for each field.
     """
-    self.index: texttable.TextTable | None = None
-    self.compiled: texttable.TextTable | None = None
-    self._fast_index: Any = None
-    if file_path:
-      self._index_file = file_path
-      self._index_handle = open(self._index_file, 'r')
-      self._ParseIndex(preread, precompile)
 
-  def __del__(self) -> None:
-    """Close index handle."""
-    if hasattr(self, '_index_handle'):
-      self._index_handle.close()
+    def __init__(
+        self,
+        preread: Callable[[str, Any], Any] | None = None,
+        precompile: Callable[[str, Any], Any] | None = None,
+        file_path: str | None = None,
+    ) -> None:
+        """Create new IndexTable object.
 
-  def __len__(self) -> int:
-    """Returns number of rows in table."""
-    return self.index.size  # ty: ignore[missing-union-attribute]
+        Args:
+          preread: func, Pre-processing, applied to each field as it is read.
+          precompile: func, Pre-compilation, applied to each field before compiling.
+          file_path: String, Location of file to use as input.
+        """
+        self.index: texttable.TextTable | None = None
+        self.compiled: texttable.TextTable | None = None
+        self._fast_index: Any = None
+        if file_path:
+            self._index_file = file_path
+            self._index_handle = open(self._index_file)
+            self._ParseIndex(preread, precompile)
 
-  def __copy__(self) -> 'IndexTable':
-    """Returns a copy of an IndexTable object."""
-    clone = IndexTable()
-    if hasattr(self, '_index_file'):
-      # pylint: disable=protected-access
-      clone._index_file = self._index_file
-      clone._index_handle = self._index_handle
+    def __del__(self) -> None:
+        """Close index handle."""
+        if hasattr(self, "_index_handle"):
+            self._index_handle.close()
 
-    clone.index = self.index
-    clone.compiled = self.compiled
-    return clone
+    def __len__(self) -> int:
+        """Returns number of rows in table."""
+        return self.index.size  # ty: ignore[missing-union-attribute]
 
-  def __deepcopy__(self, memodict: dict[int, Any] | None = None) -> 'IndexTable':
-    """Returns a deepcopy of an IndexTable object."""
-    clone = IndexTable()
-    if hasattr(self, '_index_file'):
-      # pylint: disable=protected-access
-      clone._index_file = copy.deepcopy(self._index_file)
-      clone._index_handle = open(clone._index_file, 'r')
+    def __copy__(self) -> "IndexTable":
+        """Returns a copy of an IndexTable object."""
+        clone = IndexTable()
+        if hasattr(self, "_index_file"):
+            # pylint: disable=protected-access
+            clone._index_file = self._index_file
+            clone._index_handle = self._index_handle
 
-    clone.index = copy.deepcopy(self.index)
-    clone.compiled = copy.deepcopy(self.compiled)
-    return clone
+        clone.index = self.index
+        clone.compiled = self.compiled
+        return clone
 
-  def _ParseIndex(self, preread: Callable[[str, Any], Any] | None,
-                  precompile: Callable[[str, Any], Any] | None) -> None:
-    """Reads index file and stores entries in TextTable.
+    def __deepcopy__(self, memodict: dict[int, Any] | None = None) -> "IndexTable":
+        """Returns a deepcopy of an IndexTable object."""
+        clone = IndexTable()
+        if hasattr(self, "_index_file"):
+            # pylint: disable=protected-access
+            clone._index_file = copy.deepcopy(self._index_file)
+            clone._index_handle = open(clone._index_file)
 
-    For optimisation reasons, a second table is created with compiled entries.
+        clone.index = copy.deepcopy(self.index)
+        clone.compiled = copy.deepcopy(self.compiled)
+        return clone
 
-    Args:
-      preread: func, Pre-processing, applied to each field as it is read.
-      precompile: func, Pre-compilation, applied to each field before compiling.
+    def _ParseIndex(
+        self,
+        preread: Callable[[str, Any], Any] | None,
+        precompile: Callable[[str, Any], Any] | None,
+    ) -> None:
+        """Reads index file and stores entries in TextTable.
 
-    Raises:
-      IndexTableError: If the column headers has illegal column labels.
-    """
-    self.index = texttable.TextTable()
-    self._fast_index = None
-    self.index.CsvToTable(self._index_handle)
+        For optimisation reasons, a second table is created with compiled entries.
 
-    if preread:
-      for row in self.index:
-        for col in row.header:
-          row[col] = preread(col, row[col])
+        Args:
+          preread: func, Pre-processing, applied to each field as it is read.
+          precompile: func, Pre-compilation, applied to each field before compiling.
 
-    self.compiled = copy.deepcopy(self.index)
+        Raises:
+          IndexTableError: If the column headers has illegal column labels.
+        """
+        self.index = texttable.TextTable()
+        self._fast_index = None
+        self.index.CsvToTable(self._index_handle)
 
-    for row in self.compiled:
-      for col in row.header:
-        if precompile:
-          row[col] = precompile(col, row[col])
-        if row[col]:
-          row[col] = re.compile(row[col])
+        if preread:
+            for row in self.index:
+                for col in row.header:
+                    row[col] = preread(col, row[col])
 
-  def GetRowMatch(self, attributes: Any) -> int | None:
-    """Returns the row number that matches the supplied attributes."""
-    if (
-        type(attributes) is dict
-        and type(self.compiled) is texttable.TextTable
-    ):
-      return self._GetRowMatchFast(attributes)
-    for row in self.compiled:  # ty: ignore[not-iterable]
-      try:
-        for key in attributes:
-          # Silently skip attributes not present in the index file.
-          # pylint: disable=E1103
-          if (
-              key in row.header
-              and row[key]
-              and not row[key].match(attributes[key])
-          ):
-            # This line does not match, so break and try next row.
-            raise StopIteration()
-        return row.row
-      except StopIteration:
-        pass
-    return 0
+        self.compiled = copy.deepcopy(self.index)
 
+        for row in self.compiled:
+            for col in row.header:
+                if precompile:
+                    row[col] = precompile(col, row[col])
+                if row[col]:
+                    row[col] = re.compile(row[col])
 
-  def _BuildFastIndex(self) -> Any:
-    """Builds a column-bucket index over compiled plain Rows (textfsm2)."""
-    compiled = self.compiled
-    if type(compiled) is not texttable.TextTable:
-      return None
-    table_list = compiled._table
-    if not table_list or type(table_list[0]) is not texttable.Row:
-      return None
-    header_keys = list(table_list[0])
-    if not header_keys:
-      return None
-    col_index: dict[str, int] = {}
-    for i, name in enumerate(header_keys):
-      if type(name) is not str or name in col_index:
-        return None
-      col_index[name] = i
-
-    re_pattern_type = re.Pattern
-    rows: list[tuple[int | None, tuple[re.Pattern[str] | None, ...]]] = []
-    for row in table_list[1:]:
-      if type(row) is not texttable.Row or row._keys != header_keys:
-        return None
-      pats: list[re.Pattern[str] | None] = []
-      for cell in row._values:
-        if not cell:
-          pats.append(None)
-        elif type(cell) is re_pattern_type:
-          pats.append(cell)
-        else:
-          return None
-      rows.append((row.row, tuple(pats)))
-
-    indexed_cols: dict[
-      int,
-      tuple[
-        dict[str, list[int]],
-        list[int],
-        dict[str, list[tuple[int | None, tuple[re.Pattern[str] | None, ...]]]],
-      ],
-    ] = {}
-    for ci in range(len(header_keys)):
-      lit_buckets: dict[str, list[int]] = {}
-      wild_rows: list[int] = []
-      for idx, (_, row_pats) in enumerate(rows):
-        pat = row_pats[ci]
-        if pat is not None and _LITERAL_INDEX_RE.match(pat.pattern):
-          lit_buckets.setdefault(pat.pattern, []).append(idx)
-        else:
-          wild_rows.append(idx)
-      if len(lit_buckets) >= 2:
-        indexed_cols[ci] = (lit_buckets, wild_rows, {})
-
-    return (
-        compiled._version,
-        table_list,
-        len(table_list),
-        col_index,
-        rows,
-        indexed_cols,
-    )
-
-  def _GetRowMatchFast(self, attributes: dict[Any, Any]) -> int | None:
-    """GetRowMatch for plain dict attributes and plain Rows (textfsm2).
-
-    Same iteration and the same checks, in the same order, as the generic
-    loop, minus the generic Row.__getitem__ dispatch (which dominated the
-    cost of every ntc-templates lookup).
-    """
-    compiled = self.compiled
-    if (
-        type(compiled) is texttable.TextTable
-        and all(type(k) is str and type(v) is str for k, v in attributes.items())
-    ):
-      fi = self._fast_index
-      if (
-          fi is None
-          or fi[0] != compiled._version
-          or fi[1] is not compiled._table
-          or fi[2] != len(compiled._table)
-      ):
-        fi = self._BuildFastIndex()
-        self._fast_index = fi
-      if fi is not None:
-        _, _, _, col_index, rows, indexed_cols = fi
-        active = [
-            (col_index[k], v)
-            for k, v in attributes.items()
-            if k in col_index
-        ]
-        if not active:
-          return rows[0][0] if rows else 0
-        candidates = rows
-        for ci, val in active:
-          col_entry = indexed_cols.get(ci)
-          if col_entry is None:
-            continue
-          lit_buckets, wild_rows, resolved_cache = col_entry
-          bucket = resolved_cache.get(val)
-          if bucket is None:
-            idxs = list(wild_rows)
-            for lit, row_idxs in lit_buckets.items():
-              if val.startswith(lit):
-                idxs.extend(row_idxs)
-            idxs.sort()
-            bucket = [rows[i] for i in idxs]
-            if len(resolved_cache) > 2048:
-              resolved_cache.clear()
-            resolved_cache[val] = bucket
-          if len(bucket) < len(candidates):
-            candidates = bucket
-        for row_num, pats in candidates:
-          for ci, val in active:
-            pat = pats[ci]
-            if pat is not None and pat.match(val) is None:
-              break
-          else:
-            return row_num
+    def GetRowMatch(self, attributes: Any) -> int | None:
+        """Returns the row number that matches the supplied attributes."""
+        if type(attributes) is dict and type(self.compiled) is texttable.TextTable:
+            return self._GetRowMatchFast(attributes)
+        for row in self.compiled:  # ty: ignore[not-iterable]
+            try:
+                for key in attributes:
+                    # Silently skip attributes not present in the index file.
+                    # pylint: disable=E1103
+                    if key in row.header and row[key] and not row[key].match(attributes[key]):
+                        # This line does not match, so break and try next row.
+                        raise StopIteration()
+                return row.row
+            except StopIteration:
+                pass
         return 0
 
-    items = list(attributes.items())
-    row_cls = texttable.Row
-    for row in self.compiled:  # ty: ignore[not-iterable]
-      if type(row) is not row_cls:
-        # Unusual row object: use the generic checks for this row.
-        try:
-          for key, value in items:
+    def _BuildFastIndex(self) -> Any:
+        """Builds a column-bucket index over compiled plain Rows (textfsm2)."""
+        compiled = self.compiled
+        if type(compiled) is not texttable.TextTable:
+            return None
+        table_list = compiled._table
+        if not table_list or type(table_list[0]) is not texttable.Row:
+            return None
+        header_keys = list(table_list[0])
+        if not header_keys:
+            return None
+        col_index: dict[str, int] = {}
+        for i, name in enumerate(header_keys):
+            if type(name) is not str or name in col_index:
+                return None
+            col_index[name] = i
+
+        re_pattern_type = re.Pattern
+        rows: list[tuple[int | None, tuple[re.Pattern[str] | None, ...]]] = []
+        for row in table_list[1:]:
+            if type(row) is not texttable.Row or row._keys != header_keys:
+                return None
+            pats: list[re.Pattern[str] | None] = []
+            for cell in row._values:
+                if not cell:
+                    pats.append(None)
+                elif type(cell) is re_pattern_type:
+                    pats.append(cell)
+                else:
+                    return None
+            rows.append((row.row, tuple(pats)))
+
+        indexed_cols: dict[
+            int,
+            tuple[
+                dict[str, list[int]],
+                list[int],
+                dict[str, list[tuple[int | None, tuple[re.Pattern[str] | None, ...]]]],
+            ],
+        ] = {}
+        for ci in range(len(header_keys)):
+            lit_buckets: dict[str, list[int]] = {}
+            wild_rows: list[int] = []
+            for idx, (_, row_pats) in enumerate(rows):
+                pat = row_pats[ci]
+                if pat is not None and _LITERAL_INDEX_RE.match(pat.pattern):
+                    lit_buckets.setdefault(pat.pattern, []).append(idx)
+                else:
+                    wild_rows.append(idx)
+            if len(lit_buckets) >= 2:
+                indexed_cols[ci] = (lit_buckets, wild_rows, {})
+
+        return (
+            compiled._version,
+            table_list,
+            len(table_list),
+            col_index,
+            rows,
+            indexed_cols,
+        )
+
+    def _GetRowMatchFast(self, attributes: dict[Any, Any]) -> int | None:
+        """GetRowMatch for plain dict attributes and plain Rows (textfsm2).
+
+        Same iteration and the same checks, in the same order, as the generic
+        loop, minus the generic Row.__getitem__ dispatch (which dominated the
+        cost of every ntc-templates lookup).
+        """
+        compiled = self.compiled
+        if type(compiled) is texttable.TextTable and all(
+            type(k) is str and type(v) is str for k, v in attributes.items()
+        ):
+            fi = self._fast_index
             if (
-                key in row.header
-                and row[key]
-                and not row[key].match(value)
+                fi is None
+                or fi[0] != compiled._version
+                or fi[1] is not compiled._table
+                or fi[2] != len(compiled._table)
             ):
-              raise StopIteration()
-          return row.row
-        except StopIteration:
-          continue
-      keys = row._keys
-      index = row._index
-      values = row._values
-      for key, value in items:
-        if key in keys:
-          i = index.get(key) if type(key) is str else None
-          regex = values[i] if i is not None else row[key]
-          if regex and not regex.match(value):
-            break
-      else:
-        return row.row
-    return 0
+                fi = self._BuildFastIndex()
+                self._fast_index = fi
+            if fi is not None:
+                _, _, _, col_index, rows, indexed_cols = fi
+                active = [(col_index[k], v) for k, v in attributes.items() if k in col_index]
+                if not active:
+                    return rows[0][0] if rows else 0
+                candidates = rows
+                for ci, val in active:
+                    col_entry = indexed_cols.get(ci)
+                    if col_entry is None:
+                        continue
+                    lit_buckets, wild_rows, resolved_cache = col_entry
+                    bucket = resolved_cache.get(val)
+                    if bucket is None:
+                        idxs = list(wild_rows)
+                        for lit, row_idxs in lit_buckets.items():
+                            if val.startswith(lit):
+                                idxs.extend(row_idxs)
+                        idxs.sort()
+                        bucket = [rows[i] for i in idxs]
+                        if len(resolved_cache) > 2048:
+                            resolved_cache.clear()
+                        resolved_cache[val] = bucket
+                    if len(bucket) < len(candidates):
+                        candidates = bucket
+                for row_num, pats in candidates:
+                    for ci, val in active:
+                        pat = pats[ci]
+                        if pat is not None and pat.match(val) is None:
+                            break
+                    else:
+                        return row_num
+                return 0
+
+        items = list(attributes.items())
+        row_cls = texttable.Row
+        for row in self.compiled:  # ty: ignore[not-iterable]
+            if type(row) is not row_cls:
+                # Unusual row object: use the generic checks for this row.
+                try:
+                    for key, value in items:
+                        if key in row.header and row[key] and not row[key].match(value):
+                            raise StopIteration()
+                    return row.row
+                except StopIteration:
+                    continue
+            keys = row._keys
+            index = row._index
+            values = row._values
+            for key, value in items:
+                if key in keys:
+                    i = index.get(key) if type(key) is str else None
+                    regex = values[i] if i is not None else row[key]
+                    if regex and not regex.match(value):
+                        break
+            else:
+                return row.row
+        return 0
 
 
 class CliTable(texttable.TextTable):
-  """Class that reads CLI output and parses into tabular format.
+    """Class that reads CLI output and parses into tabular format.
 
-  Reads an index file and uses it to map command strings to templates. It then
-  uses TextFSM to parse the command output (raw) into a tabular format.
+    Reads an index file and uses it to map command strings to templates. It then
+    uses TextFSM to parse the command output (raw) into a tabular format.
 
-  The superkey is the set of columns that contain data that uniquely defines the
-  row, the key is the row number otherwise. This is typically gathered from the
-  templates 'Key' value but is extensible.
+    The superkey is the set of columns that contain data that uniquely defines the
+    row, the key is the row number otherwise. This is typically gathered from the
+    templates 'Key' value but is extensible.
 
-  Attributes:
-    raw: String, Unparsed command string from device/command.
-    index_file: String, file where template/command mappings reside.
-    template_dir: String, directory where index file and templates reside.
-  """
-
-  # Parse each template index only once across all instances.
-  # Without this, the regexes are parsed at every call to CliTable().
-  _lock = threading.Lock()
-  INDEX: dict[str, IndexTable] = {}
-  # Shadows TextTable.index() with the IndexTable (upstream API).
-  index: IndexTable  # ty: ignore[incompatible-attribute-override]
-
-  def synchronised(func: Callable[..., Any]) -> Callable[..., Any]:
-    """Synchronisation decorator."""
-
-    # pylint: disable=E0213
-    def Wrapper(main_obj: 'CliTable', *args: Any, **kwargs: Any) -> Any:
-      main_obj._lock.acquire()  # pylint: disable=W0212
-      try:
-        return func(main_obj, *args, **kwargs)  # pylint: disable=E1102
-      finally:
-        main_obj._lock.release()  # pylint: disable=W0212
-
-    return Wrapper
-
-  @synchronised
-  def __init__(self, index_file: str | None = None,
-               template_dir: str | None = None) -> None:
-    """Create new CLiTable object.
-
-    Args:
+    Attributes:
+      raw: String, Unparsed command string from device/command.
       index_file: String, file where template/command mappings reside.
       template_dir: String, directory where index file and templates reside.
     """
-    # pylint: disable=E1002
-    super(CliTable, self).__init__()
-    self._keys = set()
-    self.raw = None
-    self.index_file = index_file
-    self.template_dir = template_dir
-    if index_file:
-      self.ReadIndex(index_file)
 
-  def ReadIndex(self, index_file: str | None = None) -> None:
-    """Reads the IndexTable index file of commands and templates.
+    # Parse each template index only once across all instances.
+    # Without this, the regexes are parsed at every call to CliTable().
+    _lock = threading.Lock()
+    INDEX: ClassVar[dict[str, IndexTable]] = {}
+    # Shadows TextTable.index() with the IndexTable (upstream API).
+    index: IndexTable  # ty: ignore[incompatible-attribute-override]
 
-    Args:
-      index_file: String, file where template/command mappings reside.
+    def synchronised(func: Callable[..., Any]) -> Callable[..., Any]:
+        """Synchronisation decorator."""
 
-    Raises:
-      CliTableError: A template column was not found in the table.
-    """
+        # pylint: disable=E0213
+        def Wrapper(main_obj: "CliTable", *args: Any, **kwargs: Any) -> Any:
+            main_obj._lock.acquire()  # pylint: disable=W0212
+            try:
+                return func(main_obj, *args, **kwargs)  # pylint: disable=E1102
+            finally:
+                main_obj._lock.release()  # pylint: disable=W0212
 
-    self.index_file = index_file or self.index_file
-    fullpath = os.path.join(self.template_dir, self.index_file)  # ty: ignore[no-matching-overload]
-    if self.index_file and fullpath not in self.INDEX:
-      self.index = IndexTable(self._PreParse, self._PreCompile, fullpath)
-      self.INDEX[fullpath] = self.index
-    else:
-      self.index = self.INDEX[fullpath]
+        return Wrapper
 
-    # Does the IndexTable have the right columns.
-    if 'Template' not in self.index.index.header:  # pylint: disable=E1103  # ty: ignore[missing-union-attribute]
-      raise CliTableError("Index file does not have 'Template' column.")
+    @synchronised
+    def __init__(self, index_file: str | None = None, template_dir: str | None = None) -> None:
+        """Create new CLiTable object.
 
-  def _TemplateNamesToFiles(self, template_str: str) -> list[IO[str]]:
-    """Parses a string of templates into a list of file handles."""
+        Args:
+          index_file: String, file where template/command mappings reside.
+          template_dir: String, directory where index file and templates reside.
+        """
+        # pylint: disable=E1002
+        super().__init__()
+        self._keys = set()
+        self.raw = None
+        self.index_file = index_file
+        self.template_dir = template_dir
+        if index_file:
+            self.ReadIndex(index_file)
 
-    template_list = template_str.split(':')
-    template_files: list[IO[str]] = []
+    def ReadIndex(self, index_file: str | None = None) -> None:
+        """Reads the IndexTable index file of commands and templates.
 
-    try:
-      for tmplt in template_list:
-        template_files.append(open(os.path.join(self.template_dir, tmplt), 'r'))  # ty: ignore[no-matching-overload]
-    except:
-      for tmplt in template_files:
-        tmplt.close()
-      raise
+        Args:
+          index_file: String, file where template/command mappings reside.
 
-    return template_files
+        Raises:
+          CliTableError: A template column was not found in the table.
+        """
 
-  def ParseCmd(self, cmd_input: str, attributes: Any = None,
-               templates: str | None = None) -> None:
-    """Creates a TextTable table of values from cmd_input string.
+        self.index_file = index_file or self.index_file
+        fullpath = os.path.join(self.template_dir, self.index_file)  # ty: ignore[no-matching-overload]
+        if self.index_file and fullpath not in self.INDEX:
+            self.index = IndexTable(self._PreParse, self._PreCompile, fullpath)
+            self.INDEX[fullpath] = self.index
+        else:
+            self.index = self.INDEX[fullpath]
 
-    Parses command output with template/s. If more than one template is found
-    subsequent tables are merged if keys match (dropped otherwise).
+        # Does the IndexTable have the right columns.
+        if "Template" not in self.index.index.header:  # pylint: disable=E1103  # ty: ignore[missing-union-attribute]
+            raise CliTableError("Index file does not have 'Template' column.")
 
-    Args:
-      cmd_input: String, Device/command response.
-      attributes: Dict, attribute that further refine matching template.
-      templates: String list of templates to parse with. If None, uses index
+    def _TemplateNamesToFiles(self, template_str: str) -> list[IO[str]]:
+        """Parses a string of templates into a list of file handles."""
 
-    Raises:
-      CliTableError: A template was not found for the given command.
-    """
-    # Store raw command data within the object.
-    self.raw = cmd_input
+        template_list = template_str.split(":")
+        template_files: list[IO[str]] = []
 
-    if not templates:
-      # Find template in template index.
-      row_idx = self.index.GetRowMatch(attributes)
-      if row_idx:
-        templates = self.index.index[row_idx]['Template']  # ty: ignore[not-subscriptable]
+        try:
+            for tmplt in template_list:
+                template_files.append(open(os.path.join(self.template_dir, tmplt)))  # ty: ignore[no-matching-overload]
+        except:
+            for tmplt in template_files:
+                tmplt.close()
+            raise
 
-      else:
-        raise CliTableError(
-            'No template found for attributes: "%s"' % attributes,
-        )
+        return template_files
 
-    template_files = self._TemplateNamesToFiles(templates)
+    def ParseCmd(
+        self, cmd_input: str, attributes: Any = None, templates: str | None = None
+    ) -> None:
+        """Creates a TextTable table of values from cmd_input string.
 
-    try:
-      # Re-initialise the table.
-      self.Reset()
-      self._keys = set()
-      table = self._ParseCmdItem(self.raw, template_file=template_files[0])
-      if (
-          type(self)._ParseCmdItem is CliTable._ParseCmdItem
-          and type(self).table is CliTable.table
-          and type(table) is texttable.TextTable
-      ):
-        # textfsm2: the table was just built by _ParseCmdItem and nothing
-        # else references it, so adopt its rows instead of deep-copying them
-        # (which is all the `table` setter adds). The result is the same.
-        self.Reset()
-        self._table = table._table
-        for row in self:
-          row.table = self
-      else:
-        self.table = table
+        Parses command output with template/s. If more than one template is found
+        subsequent tables are merged if keys match (dropped otherwise).
 
-      # Add additional columns from any additional tables.
-      for tmplt in template_files[1:]:
-        self.extend(
-            self._ParseCmdItem(self.raw, template_file=tmplt), set(self._keys),
-        )
-    finally:
-      for f in template_files:
-        f.close()
+        Args:
+          cmd_input: String, Device/command response.
+          attributes: Dict, attribute that further refine matching template.
+          templates: String list of templates to parse with. If None, uses index
 
-  def _ParseCmdItem(self, cmd_input: str,
-                    template_file: IO[str] | None = None) -> texttable.TextTable:
-    """Creates Texttable with output of command.
+        Raises:
+          CliTableError: A template was not found for the given command.
+        """
+        # Store raw command data within the object.
+        self.raw = cmd_input
 
-    Args:
-      cmd_input: String, Device response.
-      template_file: File object, template to parse with.
+        if not templates:
+            # Find template in template index.
+            row_idx = self.index.GetRowMatch(attributes)
+            if row_idx:
+                templates = self.index.index[row_idx]["Template"]  # ty: ignore[not-subscriptable]
 
-    Returns:
-      TextTable containing command output.
+            else:
+                raise CliTableError(
+                    'No template found for attributes: "%s"' % attributes,
+                )
 
-    Raises:
-      CliTableError: A template was not found for the given command.
-    """
-    # Build FSM machine from the template.
-    fsm = textfsm.TextFSM(template_file)  # ty: ignore[invalid-argument-type]
+        template_files = self._TemplateNamesToFiles(templates)
 
-    if not self._keys:
-      self._keys = set(fsm.GetValuesByAttrib('Key'))
+        try:
+            # Re-initialise the table.
+            self.Reset()
+            self._keys = set()
+            table = self._ParseCmdItem(self.raw, template_file=template_files[0])
+            if (
+                type(self)._ParseCmdItem is CliTable._ParseCmdItem
+                and type(self).table is CliTable.table
+                and type(table) is texttable.TextTable
+            ):
+                # textfsm2: the table was just built by _ParseCmdItem and nothing
+                # else references it, so adopt its rows instead of deep-copying them
+                # (which is all the `table` setter adds). The result is the same.
+                self.Reset()
+                self._table = table._table
+                for row in self:
+                    row.table = self
+            else:
+                self.table = table
 
-    # Pass raw data through FSM.
-    table = texttable.TextTable()
-    table.header = fsm.header
+            # Add additional columns from any additional tables.
+            for tmplt in template_files[1:]:
+                self.extend(
+                    self._ParseCmdItem(self.raw, template_file=tmplt),
+                    set(self._keys),
+                )
+        finally:
+            for f in template_files:
+                f.close()
 
-    # Fill TextTable from record entries.
-    for record in fsm.ParseText(cmd_input):
-      table.Append(record)
-    return table
+    def _ParseCmdItem(
+        self, cmd_input: str, template_file: IO[str] | None = None
+    ) -> texttable.TextTable:
+        """Creates Texttable with output of command.
 
-  def _PreParse(self, key: str, value: Any) -> Any:
-    """Executed against each field of each row read from index table."""
-    if key == 'Command':
-      return re.sub(r'(\[\[.+?\]\])', self._Completion, value)
-    return value
+        Args:
+          cmd_input: String, Device response.
+          template_file: File object, template to parse with.
 
-  def _PreCompile(self, key: str, value: Any) -> Any:
-    """Executed against each field of each row before compiling as regexp."""
-    if key == 'Template':
-      return None
-    return value
+        Returns:
+          TextTable containing command output.
 
-  def _Completion(self, match: re.Match[str]) -> str:
-    r"""Replaces double square brackets with variable length completion.
+        Raises:
+          CliTableError: A template was not found for the given command.
+        """
+        # Build FSM machine from the template.
+        fsm = textfsm.TextFSM(template_file)  # ty: ignore[invalid-argument-type]
 
-    Completion cannot be mixed with regexp matching or '\' characters
-    i.e. '[[(\n)]] would become (\(n)?)?.'
+        if not self._keys:
+            self._keys = set(fsm.GetValuesByAttrib("Key"))
 
-    Args:
-      match: A regex Match() object.
+        # Pass raw data through FSM.
+        table = texttable.TextTable()
+        table.header = fsm.header
 
-    Returns:
-      String of the format '(a(b(c(d)?)?)?)?'.
-    """
-    # Strip the outer '[[' & ']]' and replace with ()? regexp pattern.
-    word = str(match.group())[2:-2]
-    return '(' + ('(').join(word) + ')?' * len(word)
+        # Fill TextTable from record entries.
+        for record in fsm.ParseText(cmd_input):
+            table.Append(record)
+        return table
 
-  def LabelValueTable(self, keys: list[Any] | None = None) -> str:  # ty: ignore[lost-keyword-for-regular-parameter]
-    """Return LabelValue with FSM derived keys."""
-    keys = keys or self.superkey
-    # pylint: disable=E1002
-    return super(CliTable, self).LabelValueTable(keys)
+    def _PreParse(self, key: str, value: Any) -> Any:
+        """Executed against each field of each row read from index table."""
+        if key == "Command":
+            return re.sub(r"(\[\[.+?\]\])", self._Completion, value)
+        return value
 
-  # pylint: disable=W0622
-  def sort(self, cmp: Callable[[Any, Any], int] | None = None,
-           key: Callable[[Any], Any] | None = None,
-           reverse: bool = False) -> None:
-    """Overrides sort func to use the KeyValue for the key."""
-    if not key and self._keys:
-      key = self.KeyValue
-    super(CliTable, self).sort(cmp=cmp, key=key, reverse=reverse)
+    def _PreCompile(self, key: str, value: Any) -> Any:
+        """Executed against each field of each row before compiling as regexp."""
+        if key == "Template":
+            return None
+        return value
 
-  # pylint: enable=W0622
+    def _Completion(self, match: re.Match[str]) -> str:
+        r"""Replaces double square brackets with variable length completion.
 
-  def AddKeys(self, key_list: Iterable[Any]) -> None:
-    """Mark additional columns as being part of the superkey.
+        Completion cannot be mixed with regexp matching or '\' characters
+        i.e. '[[(\n)]] would become (\(n)?)?.'
 
-    Supplements the Keys already extracted from the FSM template.
-    Useful when adding new columns to existing tables.
-    Note: This will impact attempts to further 'extend' the table as the
-    superkey must be common between tables for successful extension.
+        Args:
+          match: A regex Match() object.
 
-    Args:
-      key_list: list of header entries to be included in the superkey.
+        Returns:
+          String of the format '(a(b(c(d)?)?)?)?'.
+        """
+        # Strip the outer '[[' & ']]' and replace with ()? regexp pattern.
+        word = str(match.group())[2:-2]
+        return "(" + ("(").join(word) + ")?" * len(word)
 
-    Raises:
-      KeyError: If any entry in list is not a valid header entry.
-    """
+    def LabelValueTable(self, keys: list[Any] | None = None) -> str:  # ty: ignore[lost-keyword-for-regular-parameter]
+        """Return LabelValue with FSM derived keys."""
+        keys = keys or self.superkey
+        # pylint: disable=E1002
+        return super().LabelValueTable(keys)
 
-    for keyname in key_list:
-      if keyname not in self.header:
-        raise KeyError("'%s'" % keyname)
+    # pylint: disable=W0622
+    def sort(
+        self,
+        cmp: Callable[[Any, Any], int] | None = None,
+        key: Callable[[Any], Any] | None = None,
+        reverse: bool = False,
+    ) -> None:
+        """Overrides sort func to use the KeyValue for the key."""
+        if not key and self._keys:
+            key = self.KeyValue
+        super().sort(cmp=cmp, key=key, reverse=reverse)
 
-    self._keys = self._keys.union(set(key_list))
+    # pylint: enable=W0622
 
-  @property
-  def superkey(self) -> list[Any]:
-    """Returns a set of column names that together constitute the superkey."""
-    sorted_list = []
-    for header in self.header:
-      if header in self._keys:
-        sorted_list.append(header)
-    return sorted_list
+    def AddKeys(self, key_list: Iterable[Any]) -> None:
+        """Mark additional columns as being part of the superkey.
 
-  def KeyValue(self, row: Any = None) -> list[Any]:
+        Supplements the Keys already extracted from the FSM template.
+        Useful when adding new columns to existing tables.
+        Note: This will impact attempts to further 'extend' the table as the
+        superkey must be common between tables for successful extension.
 
-    """Returns the super key value for the row."""
-    if not row:
-      if self._iterator:
-        # If we are inside an iterator use current row iteration.
-        row = self[self._iterator]
-      else:
-        row = self.row
-    # If no superkey then use row number.
-    if not self.superkey:
-      return ['%s' % row.row]
+        Args:
+          key_list: list of header entries to be included in the superkey.
 
-    sorted_list = []
-    for header in self.header:
-      if header in self.superkey:
-        sorted_list.append(row[header])
-    return sorted_list
+        Raises:
+          KeyError: If any entry in list is not a valid header entry.
+        """
+
+        for keyname in key_list:
+            if keyname not in self.header:
+                raise KeyError("'%s'" % keyname)
+
+        self._keys = self._keys.union(set(key_list))
+
+    @property
+    def superkey(self) -> list[Any]:
+        """Returns a set of column names that together constitute the superkey."""
+        sorted_list = []
+        for header in self.header:
+            if header in self._keys:
+                sorted_list.append(header)
+        return sorted_list
+
+    def KeyValue(self, row: Any = None) -> list[Any]:
+        """Returns the super key value for the row."""
+        if not row:
+            # If we are inside an iterator use current row iteration.
+            row = self[self._iterator] if self._iterator else self.row
+        # If no superkey then use row number.
+        if not self.superkey:
+            return ["%s" % row.row]
+
+        sorted_list = []
+        for header in self.header:
+            if header in self.superkey:
+                sorted_list.append(row[header])
+        return sorted_list

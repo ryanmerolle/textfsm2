@@ -9,27 +9,27 @@ character raises TableError. Fixed on main. textfsm2 follows main.
 from types import ModuleType
 
 ISSUE = 152
-TITLE = 'LabelValueTable() default label raises TableError'
+TITLE = "LabelValueTable() default label raises TableError"
 EXPECTED = {
-  '2.1.1': 'TableError: Invalid label prefix: I.',
-  'main': 'ok',
-  'textfsm2': 'ok',
-  'textfsm2-opt-in': 'ok',
+    "2.1.1": "TableError: Invalid label prefix: I.",
+    "main": "ok",
+    "textfsm2": "ok",
+    "textfsm2-opt-in": "ok",
 }
 
 
 def observe(textfsm: ModuleType) -> str:
-  table = textfsm.texttable.TextTable()
-  table.header = ('Interface', 'Status')
-  table.Append(('ge-0/0/0', 'up'))
-  try:
-    table.LabelValueTable()
-  except textfsm.texttable.TableError as exc:
-    return f'TableError: {exc}'
-  return 'ok'
+    table = textfsm.texttable.TextTable()
+    table.header = ("Interface", "Status")
+    table.Append(("ge-0/0/0", "up"))
+    try:
+        table.LabelValueTable()
+    except textfsm.texttable.TableError as exc:
+        return f"TableError: {exc}"
+    return "ok"
 
 
-if __name__ == '__main__':
-  import _impl
+if __name__ == "__main__":
+    import _impl
 
-  print(observe(_impl.load()))
+    print(observe(_impl.load()))

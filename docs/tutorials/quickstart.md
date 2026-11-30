@@ -59,11 +59,11 @@ Import `textfsm2 as textfsm` and pass the template and input text to
 ```python
 import textfsm2 as textfsm
 
-with open('interfaces.textfsm', encoding='utf-8') as f:
-  fsm = textfsm.TextFSM(f)
+with open("interfaces.textfsm", encoding="utf-8") as f:
+    fsm = textfsm.TextFSM(f)
 
-with open('interfaces.txt', encoding='utf-8') as f:
-  raw = f.read()
+with open("interfaces.txt", encoding="utf-8") as f:
+    raw = f.read()
 
 print(fsm.header)
 print(fsm.ParseText(raw))

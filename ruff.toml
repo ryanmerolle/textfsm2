@@ -1,7 +1,6 @@
 # ruff: lint and format (https://docs.astral.sh/ruff/settings/).
-# Google style, like upstream textfsm.
-line-length = 80
-indent-width = 2
+line-length = 100
+# Applies to both `ruff check` and `ruff format`.
 extend-exclude = [
     "./reference",            # reference checkouts (google/textfsm, ntc-templates)
     "tests/upstream_textfsm", # vendored verbatim from google/textfsm
@@ -9,27 +8,47 @@ extend-exclude = [
 ]
 
 [lint]
-# Adds flake8-bugbear on top of the default rules.
 extend-select = [
-    #"ALL",
-    "ANN",
-    "FBT",
-    "PTH",
-    "RET",
-    "UP",
+    "ANN",  # flake8-annotations
+    "C4",   # flake8-comprehensions
+    "E501", # line too long
+    "FBT",  # flake8-boolean-trap
+    "I",    # isort
+    "PIE",  # flake8-pie
+    "PLR",  # Pylint refactor
+    "PTH",  # flake8-use-pathlib
+    "RET",  # flake8-return
+    "RUF",  # Ruff-specific rules
+    "SIM",  # flake8-simplify
+    "TRY",  # tryceratops
+    "UP",   # pyupgrade
 ]
-exclude = ["reference/**"]
+
+# Deliberate characters in the benchmark reports: ratios ("8.3×") and ranges.
+allowed-confusables = ["×", "–"]
 
 [lint.per-file-ignores]
-# Upstream-derived: correctness rules only, no style churn.
-# FBT: the boolean positional parameters are textfsm's public API, and making
-# them keyword-only would break callers. PTH: paths are str dict keys and
-# messages (e.g. CliTable.INDEX), which pathlib would normalise differently.
-# ANN401: table cells and FSM values are dynamic (str, list, compiled regex).
-"python/textfsm2/{__init__,clitable,parser,terminal,texttable}.py" = ["UP", "SIM", "C4", "PLR", "I", "E501", "PIE", "RUF012", "RUF046", "TRY", "FBT", "PTH", "ANN401"]
+"python/textfsm2/{__init__,clitable,parser,terminal,texttable}.py" = [
+    "ANN401", # table cells and FSM values are dynamic (str, list, compiled regex)
+    "FBT",    # boolean positional parameters are textfsm's public API
+    "PLR",    # complexity limits and magic values: refactoring upstream's logic
+    "PTH",    # paths are str dict keys and messages (e.g. CliTable.INDEX)
+    "SIM115", # long-lived handles: the index file lives until __del__,
+    #           template files go back to the caller, the tty falls back to stdin
+    "TRY",    # error handling and exception types must match textfsm's
+    "UP031",  # printf formatting: messages must match textfsm's exactly, and
+    #           '%d' % x is not equivalent to f'{x:d}' for every value
+]
 
-[format]
-quote-style = "single"
-# Upstream-derived modules keep upstream's formatting so that changes from
-# google/textfsm can be merged mechanically.
-exclude = ["python/textfsm2/{__init__,clitable,parser,terminal,texttable}.py"]
+"tests/**" = [
+    "ANN001",
+    "ANN002",
+    "ANN003",
+    "ANN201",
+    "ANN202",
+    "ANN204",
+    "PLR2004",
+    "RUF001",
+]
+
+"tests/differential.py" = ["PTH"]
