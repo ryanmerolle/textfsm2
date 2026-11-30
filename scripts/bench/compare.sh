@@ -46,13 +46,17 @@ MATURIN="$ROOT/.venv/bin/maturin"
 
 mkdir -p "$BENCH/results"
 
+# Callers run this in $(...), where `set -e` does not apply (and bash 3.2 on
+# macOS has no inherit_errexit): fail explicitly so the caller stops.
 make_venv() {  # name
   local venv="$BENCH/venv-$1"
   if [[ ! -x "$venv/bin/python" ]]; then
-    uv venv -q -p "$PYTHON_VERSION" "$venv"
+    uv venv -q -p "$PYTHON_VERSION" "$venv" \
+      || { echo "failed to create $venv" >&2; exit 1; }
   fi
   # Every run, so a reused venv cannot keep an install of an old checkout path.
-  VIRTUAL_ENV="$venv" uv pip install -q --reinstall --no-deps -e "$ROOT/reference/ntc-templates"
+  VIRTUAL_ENV="$venv" uv pip install -q --reinstall --no-deps -e "$ROOT/reference/ntc-templates" \
+    || { echo "failed to reinstall ntc-templates into $venv" >&2; exit 1; }
   echo "$venv"
 }
 
