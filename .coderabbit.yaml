@@ -1,8 +1,10 @@
+---
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 # CodeRabbit PR reviews (https://docs.coderabbit.ai/reference/configuration).
 # It also reads AGENTS.md as code guidelines (a default), so the project's
 # invariants apply to every review; the instructions below only point at the
 # risks of each area.
+inheritance: true
 language: en-US
 reviews:
   profile: chill
