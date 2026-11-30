@@ -44,8 +44,9 @@ it inside a review.
    for the areas involved, survey similar code, then deliver the feature plan
    format of the agent.
 4. **Deep, multi-file or whole-crate work**: delegate to the `rust-advisor`
-   subagent (Claude Code: `.claude/agents/rust-advisor.md`), passing the task
-   and the absolute path of this skill's `references/` directory.
+   subagent (`.agents/agents/rust-advisor.md`; Claude Code finds it through
+   the symlink at `.claude/agents/rust-advisor.md`), passing the task and the
+   absolute path of this skill's `references/` directory.
 
 ## Rules never to break
 

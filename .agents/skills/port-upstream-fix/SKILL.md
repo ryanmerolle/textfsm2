@@ -27,12 +27,13 @@ Work through the steps in order; each one feeds the next.
 
 ## 1. Understand the upstream change
 
-The pinned checkout is `reference/textfsm` (`make refs`; shallow, so fetch
-what you need):
+The pinned checkout is `reference/textfsm` (`make refs`). google/textfsm's
+development branch is named `master` on GitHub; the project's docs call it
+"main". Fetch what you need:
 
 ```sh
-git -C reference/textfsm fetch --depth 50 origin main
-git -C reference/textfsm log --oneline HEAD..origin/main   # what is new
+git -C reference/textfsm fetch --depth 50 origin master
+git -C reference/textfsm log --oneline HEAD..FETCH_HEAD   # what is new
 git -C reference/textfsm show <sha>                        # one change
 ```
 
@@ -99,12 +100,16 @@ grep -rn "Invalid state name" python/textfsm2 src
   `textfsm2-opt-in`) and `observe(textfsm)`; copy an existing repro. Add its
   row to the table in `upstream/README.md`.
 
-- **Submodule pin**: move `reference/textfsm` to the upstream commit that
-  contains the change, so `main` in the repros and the reference suites see
-  it:
+- **Submodule pin**: the repros and the reference suites must see the
+  change, so the pin has to contain it. Never move the pin backwards: an older
+  pin silently drops upstream changes the suites already cover. If the pin
+  already contains the change, keep it; otherwise move it forward to the
+  upstream head fetched in step 1 (which may bring in other upstream changes:
+  port or record those too):
 
   ```sh
-  git -C reference/textfsm checkout <sha> && git add reference/textfsm
+  git -C reference/textfsm merge-base --is-ancestor <sha> HEAD && echo "pin has it"
+  git -C reference/textfsm checkout FETCH_HEAD && git add reference/textfsm
   ```
 
 - **Vendored upstream tests**: if upstream changed `tests/` or `testdata/`,
