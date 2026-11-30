@@ -88,6 +88,24 @@ def test_ft_tolerance_is_configurable() -> None:
   assert warm.floor == gate.FT_FLOORS['ntc_warm']
 
 
+def test_ft_advisory_reports_but_never_fails() -> None:
+  # Free-threaded 15% slower than standard: fails normally, advisory in CI.
+  measured = perf(ntc_cold={'head': 1.0, 'head_ft': 1.15, 'base_ft': 1.15})
+  strict = gate.evaluate(measured, tolerance_pct=10)
+  assert [c.kind for c in strict if c.failed] == ['free-threaded']
+  advisory = gate.evaluate(measured, tolerance_pct=10, ft_advisory=True)
+  assert not any(c.failed for c in advisory)
+  text = gate.render(advisory, measured)
+  assert 'Benchmark gate: passed' in text
+  assert '⚠ below floor (advisory)' in text
+  # A change that slows free-threading down still fails, advisory or not.
+  slower = perf(ntc_cold={'head': 1.0, 'head_ft': 1.3, 'base_ft': 1.15})
+  failed = gate.evaluate(slower, tolerance_pct=10, ft_advisory=True)
+  assert [(c.kind, c.note) for c in failed if c.failed] == [
+    ('regression', 'free-threaded')
+  ]
+
+
 def test_tolerance_is_configurable() -> None:
   times = {'head': 1.08, 'base': 1.0}
   assert not gate.evaluate(perf(ntc_cold=times), tolerance_pct=5)[0].passed

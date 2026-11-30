@@ -107,8 +107,11 @@ writes the same report that CI posts on every pull request that changes code
 `make gate ARGS='--base main'` turns the performance goals into pass/fail
 checks: textfsm2 stays well ahead of textfsm, free-threaded Python is as fast
 as standard Python, and the change is no more than 5% slower than its base.
-CI runs the same checks on every pull request's benchmark results (10%
-tolerance on shared runners). Add `--record` to keep a run in
+CI runs the same checks on every pull request's benchmark results, with a 10%
+tolerance on shared runners and the free-threaded vs standard checks reported
+but not failing: that ratio depends on the runner's CPU, which varies between
+runs. A change that slows free-threading down still fails the free-threaded
+"vs base" check. Add `--record` to keep a run in
 `scripts/bench/results/`, for example a prototype you measured and rejected.
 
 The published numbers, charts, and tables are refreshed at release time

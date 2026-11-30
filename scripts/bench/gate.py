@@ -22,6 +22,13 @@ faster, compared against a floor. Floors sit below what was measured so that
 noise between runs does not fail the gate: they guard against regressions;
 they are not targets. A goal the project has not met yet keeps its floor
 below 1 and is reported as a known shortfall, so it stays visible.
+
+`--ft-advisory` reports the free-threaded vs standard checks without failing
+on them. CI uses it: how much slower 3.15t is than 3.15 depends on the CPU,
+and shared runners vary between runs (PR #3, two runs on 2026-11-30: cold
+cache 0.934x then 0.908x, warm cache 0.847x then 0.801x), while the vs-base
+checks, timed in alternating rounds on one machine, stayed within 3%. A change
+that slows free-threading down still fails "vs base (free-threaded)".
 """
 
 import argparse
@@ -69,8 +76,9 @@ FT_FLOORS = {
   # - GitHub Actions ubuntu-26.04 x86-64 runner, CPython 3.15.2, 2026-11-30:
   #   0.847x (567.1 ms standard, 669.4 ms free-threaded; PR #3's perf job,
   #   with main at the same 671.8 ms, so not caused by that change).
-  # The floor sits about 8% below the lower (CI) measurement for runner
-  # noise. A change that slows free-threading down is still caught by the
+  # The floor sits about 8% below the lower (CI) measurement, so it also
+  # holds on CPUs like the runner's; CI reports it as advisory anyway
+  # (--ft-advisory). A change that slows free-threading down is caught by the
   # "vs base (free-threaded)" check.
   'ntc_warm': 0.78,
 }
@@ -94,10 +102,16 @@ class Check:
   floor: float
   goal: float | None = None  # when the floor is a known shortfall
   note: str = ''
+  advisory: bool = False  # reported, but never fails the gate
 
   @property
   def passed(self) -> bool:
     return self.ratio >= self.floor
+
+  @property
+  def failed(self) -> bool:
+    """Below its floor and allowed to fail the gate."""
+    return not self.passed and not self.advisory
 
   @property
   def shortfall(self) -> bool:
@@ -116,8 +130,13 @@ def evaluate(
   *,
   tolerance_pct: float,
   ft_tolerance_pct: float = DEFAULT_TOLERANCE_PCT,
+  ft_advisory: bool = False,
 ) -> list[Check]:
-  """Every check the measurements in `perf` (impact.measure_perf) allow."""
+  """Every check the measurements in `perf` (impact.measure_perf) allow.
+
+  `ft_advisory`: free-threaded vs standard checks never fail (see the module
+  docstring).
+  """
   regression_floor = _floor(tolerance_pct)
   ft_default_floor = _floor(ft_tolerance_pct)
   checks: list[Check] = []
@@ -143,6 +162,7 @@ def evaluate(
           floor,
           goal=1.0 if known else None,
           note='known shortfall, see FT_FLOORS' if known else '',
+          advisory=ft_advisory,
         )
       )
 
@@ -160,13 +180,14 @@ def evaluate(
 
 def _result(check: Check) -> str:
   if not check.passed:
-    return '✗ fail'
+    return '⚠ below floor (advisory)' if check.advisory else '✗ fail'
   return '✓ (below goal)' if check.shortfall else '✓'
 
 
 def render(checks: list[Check], perf: dict[str, Any]) -> str:
   """The verdict as a Markdown table."""
-  failed = [c for c in checks if not c.passed]
+  failed = [c for c in checks if c.failed]
+  below_advisory = [c for c in checks if not c.passed and c.advisory]
   shortfalls = [c for c in checks if c.shortfall]
   # 3.15.2 -> 3.15: both builds report the same version number.
   minor = '.'.join(str(perf.get('python_version', '')).split('.')[:2])
@@ -197,6 +218,21 @@ def render(checks: list[Check], perf: dict[str, Any]) -> str:
   if shortfalls:
     names = ', '.join(impact.NTC_WORKLOADS[c.workload] for c in shortfalls)
     lines += ['', f'Known shortfalls (goal 1.00×, not met yet): {names}.']
+  if any(c.advisory for c in checks):
+    lines += [
+      '',
+      *textwrap.wrap(
+        'Free-threaded vs standard checks are advisory here: the ratio '
+        "depends on the runner's CPU. "
+        + (
+          f'{len(below_advisory)} below its floor; compare on one machine '
+          'with `make gate`.'
+          if below_advisory
+          else 'All within their floors.'
+        ),
+        width=80,
+      ),
+    ]
   if not checks:
     lines += ['', 'No measurements to judge.']
   return '\n'.join(lines) + '\n'
@@ -237,7 +273,12 @@ def record(
     'cpus': cpus,
     'perf': perf,
     'checks': [
-      {**asdict(c), 'passed': c.passed, 'shortfall': c.shortfall}
+      {
+        **asdict(c),
+        'passed': c.passed,
+        'failed': c.failed,
+        'shortfall': c.shortfall,
+      }
       for c in checks
     ],
   }
@@ -276,7 +317,7 @@ def report(checks: list[Check], perf: dict[str, Any]) -> bool:
   if summary:
     with Path(summary).open('a', encoding='utf-8') as f:
       f.write(text)
-  return all(c.passed for c in checks)
+  return not any(c.failed for c in checks)
 
 
 def _measure(
@@ -326,6 +367,12 @@ def main(argv: list[str] | None = None) -> None:
     help='percent slower than standard Python before a free-threaded check '
     'fails (known shortfalls keep their lower floors)',
   )
+  ap.add_argument(
+    '--ft-advisory',
+    action='store_true',
+    help='report the free-threaded vs standard checks without failing on '
+    'them (CI: shared runners vary between runs)',
+  )
   sub = ap.add_subparsers(dest='cmd', required=True)
   c = sub.add_parser(
     'check', help='judge an impact.py perf JSON file or a recorded result'
@@ -353,7 +400,10 @@ def main(argv: list[str] | None = None) -> None:
       args.base, rounds=args.rounds, upstream=args.upstream or None
     )
   checks = evaluate(
-    perf, tolerance_pct=args.tolerance, ft_tolerance_pct=args.ft_tolerance
+    perf,
+    tolerance_pct=args.tolerance,
+    ft_tolerance_pct=args.ft_tolerance,
+    ft_advisory=args.ft_advisory,
   )
   passed = report(checks, perf)
   if args.cmd == 'run' and args.record:

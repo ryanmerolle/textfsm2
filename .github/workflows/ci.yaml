@@ -306,13 +306,14 @@ jobs:
           retention-days: 7
       # After the upload, so the PR comment still appears when the gate fails.
       # Shared runners are noisier than a quiet local machine: a change fails
-      # only if it is more than 10% slower than the base, or free-threaded is
-      # more than 10% slower than standard (5% for both locally). The verdict
+      # only if it is more than 10% slower than the base (5% locally). The
+      # free-threaded vs standard checks are reported but advisory: that ratio
+      # depends on the runner's CPU (see scripts/bench/gate.py). The verdict
       # is also in the job summary.
       - name: Benchmark gate
         run: >
           uv run --no-sync python scripts/bench/gate.py --tolerance 10
-          --ft-tolerance 10 check impact/perf.json
+          --ft-advisory check impact/perf.json
 
   docs:
     name: docs (zensical --strict)
