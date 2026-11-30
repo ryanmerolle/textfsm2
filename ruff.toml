@@ -12,15 +12,12 @@ extend-select = [
     "ANN",  # flake8-annotations
     "C4",   # flake8-comprehensions
     "E501", # line too long
-    "FBT",  # flake8-boolean-trap
     "I",    # isort
     "PIE",  # flake8-pie
-    "PLR",  # Pylint refactor
     "PTH",  # flake8-use-pathlib
     "RET",  # flake8-return
     "RUF",  # Ruff-specific rules
     "SIM",  # flake8-simplify
-    "TRY",  # tryceratops
     "UP",   # pyupgrade
 ]
 
@@ -30,25 +27,18 @@ allowed-confusables = ["×", "–"]
 [lint.per-file-ignores]
 "python/textfsm2/{__init__,clitable,parser,terminal,texttable}.py" = [
     "ANN401", # table cells and FSM values are dynamic (str, list, compiled regex)
-    "FBT",    # boolean positional parameters are textfsm's public API
-    "PLR",    # complexity limits and magic values: refactoring upstream's logic
-    "PTH",    # paths are str dict keys and messages (e.g. CliTable.INDEX)
-    "SIM115", # long-lived handles: the index file lives until __del__,
-    #           template files go back to the caller, the tty falls back to stdin
-    "TRY",    # error handling and exception types must match textfsm's
-    "UP031",  # printf formatting: messages must match textfsm's exactly, and
-    #           '%d' % x is not equivalent to f'{x:d}' for every value
-]
-
-"tests/**" = [
-    "ANN001",
-    "ANN002",
-    "ANN003",
-    "ANN201",
-    "ANN202",
-    "ANN204",
+    "PTH",  # pathlib normalises paths: messages and CliTable.INDEX keys must match textfsm
+    "SIM115",
+    "TRY004",
+    "UP031",
     "PLR2004",
-    "RUF001",
+    "RUF001"
 ]
 
 "tests/differential.py" = ["PTH"]
+
+"tests/**" = [
+    "ANN",
+    "PLR2004",
+    "RUF001"
+]

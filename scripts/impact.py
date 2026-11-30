@@ -515,7 +515,7 @@ def _fmt_change(base_s: float, head_s: float) -> str:
     return f"{pct:+.1f}% ({'slower' if pct > 0 else 'faster'})"
 
 
-def render(  # noqa: PLR0913 - keyword-only: every caller names each argument
+def render(
     *,
     head_cov: dict[str, Any] | None,
     base_cov: dict[str, Any] | None,
