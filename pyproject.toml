@@ -56,7 +56,6 @@ lint = [
     "rumdl>=0.3.5",
     "typos>=1.52",
     "zizmor>=1.32",
-    "sourcery>=1.46.0",
     # Type checkers resolve the test suite's imports.
     { include-group = "test" },
 ]

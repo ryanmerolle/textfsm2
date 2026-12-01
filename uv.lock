@@ -610,17 +610,6 @@ wheels = [
 ]
 
 [[package]]
-name = "sourcery"
-version = "1.46.0"
-source = { registry = "https://pypi.org/simple" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/a7/73/5c811ec03285b869f564f710458c9ec4e95f6e1838aad9bff0fa5f61edf5/sourcery-1.46.0-py2.py3-none-macosx_10_9_x86_64.whl", hash = "sha256:0a0a96e4241c786eb98f304835e20788cf539c646744def58ee03ce744360b05", size = 111599225, upload-time = "2026-09-17T14:19:11.459Z" },
-    { url = "https://files.pythonhosted.org/packages/26/95/754a136c08cbc15f9180406ca125d18fcf95804d345c24cede7ae0f9adaa/sourcery-1.46.0-py2.py3-none-macosx_11_0_arm64.whl", hash = "sha256:f3da3536158c5acd3fc8462e8e58ee96538f12f36c9f1deafcadf1af8d6875dd", size = 96780461, upload-time = "2026-09-17T14:19:15.886Z" },
-    { url = "https://files.pythonhosted.org/packages/3c/4b/1d50091efe83de343bc7e93177f9475b7d4fec870eb78ed4b6b465d78afe/sourcery-1.46.0-py2.py3-none-manylinux1_x86_64.whl", hash = "sha256:b6bbf53acfd21d12399a74ce891b40ddf4a9fdcc56a8511f5f237923dfdb2fa2", size = 137450494, upload-time = "2026-09-17T14:19:20.343Z" },
-    { url = "https://files.pythonhosted.org/packages/8d/88/59f2da728768fd462b52ed06b2ce5831648e46d218e2cd1da9c108a732e5/sourcery-1.46.0-py2.py3-none-win_amd64.whl", hash = "sha256:790f5c8d5567f41a68a339c17e8947c235a83bb6d27d9880b8ccdd53d1305ade", size = 95002422, upload-time = "2026-09-17T14:19:24.921Z" },
-]
-
-[[package]]
 name = "textfsm2"
 source = { editable = "." }
 
@@ -642,7 +631,6 @@ dev = [
     { name = "ruamel-yaml" },
     { name = "ruff" },
     { name = "rumdl" },
-    { name = "sourcery" },
     { name = "tomli" },
     { name = "ty" },
     { name = "typos" },
@@ -659,7 +647,6 @@ lint = [
     { name = "pytest" },
     { name = "ruff" },
     { name = "rumdl" },
-    { name = "sourcery" },
     { name = "ty" },
     { name = "typos" },
     { name = "zizmor" },
@@ -696,7 +683,6 @@ dev = [
     { name = "ruamel-yaml", specifier = ">=0.19.1" },
     { name = "ruff", specifier = ">=0.17.6" },
     { name = "rumdl", specifier = ">=0.3.5" },
-    { name = "sourcery", specifier = ">=1.46.0" },
     { name = "tomli", specifier = ">=2.5.0" },
     { name = "ty", specifier = ">=0.0.107" },
     { name = "typos", specifier = ">=1.52" },
@@ -711,7 +697,6 @@ lint = [
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "ruff", specifier = ">=0.17.6" },
     { name = "rumdl", specifier = ">=0.3.5" },
-    { name = "sourcery", specifier = ">=1.46.0" },
     { name = "ty", specifier = ">=0.0.107" },
     { name = "typos", specifier = ">=1.52" },
     { name = "zizmor", specifier = ">=1.32" },
