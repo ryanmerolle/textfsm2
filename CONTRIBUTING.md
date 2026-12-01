@@ -159,8 +159,13 @@ make release VERSION=0.2.0    # on a clean, up-to-date main
 git push -u origin release/v0.2.0 && gh pr create --fill
 gh workflow run release.yaml --ref release/v0.2.0   # optional dry run
 # after merging:
-git switch main && git pull && git tag v0.2.0 && git push origin v0.2.0
+sha=$(gh pr list --head release/v0.2.0 --state merged --json mergeCommit --jq '.[0].mergeCommit.oid')
+git fetch origin && git tag v0.2.0 "$sha" && git push origin v0.2.0
 ```
+
+Tag the release pull request's merge commit, not `main`: anything merged
+after it would otherwise be published without being reviewed as part of
+the release.
 
 `make release` sets the version in `Cargo.toml` (the only place it lives),
 measures coverage and ntc-templates performance against the previous release,
@@ -169,6 +174,38 @@ the new version with an impact section, runs the benchmark gate and records
 the run in `scripts/bench/results/`, and commits it all on a branch. If any
 step fails, including the gate (`ARGS=--no-gate` to release anyway), it
 restores the files it changed.
+
+Before merging the release pull request, review what `make release`
+generated, since none of it is checked by a test:
+
+1. **Unresolved review threads.** Resolve or answer every bot and reviewer
+   thread on the pull request (for example, `/coderabbit:autofix` in Claude
+   Code).
+2. **Generated prose matches its numbers.** Read the `bench-*` blocks in
+   `README.md`, `docs/index.md` and `docs/reference/benchmarks.md` against
+   their tables. A sentence that explains a slowdown or claims "as fast or
+   faster" must still be true. Wording problems are fixed in
+   `scripts/bench/update_docs.py`, then the docs are regenerated from the same
+   run with `uv run --no-sync python scripts/bench/update_docs.py --from-json
+   .bench/results/summary.json` (no new measurement). Never edit a `bench-*`
+   block by hand.
+3. **Changelog against docs.** The `### Impact` section of `CHANGELOG.md`
+   comes from the gate run (`scripts/bench/results/`), and the docs come from
+   a separate `update_docs.py` run, so their figures differ within noise. Any
+   larger gap means one of the runs went wrong. A release pull request is
+   never regenerated: close it, delete its branch (`git push origin --delete
+   release/vX.Y.Z` and `git branch -D release/vX.Y.Z`), and run
+   `make release` again from a clean `main`.
+4. **Goals still hold.** Any ✗ in the free-threaded or performance tables
+   misses a goal (README, "Goals"). Either fix it before tagging, or say so in
+   the pull request and confirm that the floor that let it pass in
+   `scripts/bench/gate.py` has its measurement and reason.
+5. **Version agrees.** The version in `Cargo.toml`, the `## X.Y.Z` heading in
+   `CHANGELOG.md` and the branch name all match. `release.yaml` checks the
+   tag against the first two.
+6. **Checks pass.** CI is green (`ci-success`), and for any fix made on the
+   branch, `uv run --no-sync prek run --all-files` and
+   `uv run --no-sync pytest` pass locally.
 
 The tag starts `.github/workflows/release.yaml`, which runs the slow
 conformance suites, builds and tests the wheels, publishes to PyPI, creates

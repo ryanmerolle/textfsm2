@@ -1055,11 +1055,17 @@ def render_table(
         up_mb = float(oneshot["upstream_rss_bytes"]) / (1024.0 * 1024.0)
         cur_mb = float(oneshot["current_rss_bytes"]) / (1024.0 * 1024.0)
         rss_note = f" (peak RSS {cur_mb:.1f} MB vs {up_mb:.1f} MB)"
+    # The reason explains a slower start, so give it only when textfsm2 is
+    # actually slower than textfsm here.
+    reason = (
+        ", because each regex is validated by CPython and compiled in Rust"
+        if cur_one > up_one
+        else ""
+    )
     oneshot_note = _wrap_prose(
         "A short-lived process that compiles one template, parses one output, and "
         f"exits takes {cur_one:.1f} ms against textfsm's {up_one:.1f} ms"
-        f"{rss_note} (`scripts/bench/compare.sh -w oneshot`), because each regex "
-        "is validated by CPython and compiled in Rust.",
+        f"{rss_note} (`scripts/bench/compare.sh -w oneshot`){reason}.",
     )
     lines.extend(["", oneshot_note])
     return "\n".join(lines)
