@@ -48,15 +48,15 @@ from textfsm2 import _core
 # Tuning for the Rust core (see README): number of compiled templates kept in
 # the process-wide cache, and warmed search caches kept per template.
 def _ApplyEnvSettings() -> None:
+    """Apply TEXTFSM_CACHE_SIZE and TEXTFSM_SCRATCH_POOL environment settings."""
     for name, setter in (
         ("TEXTFSM_CACHE_SIZE", _core.set_cache_size),
         ("TEXTFSM_SCRATCH_POOL", _core.set_scratch_pool),
     ):
-        raw = _os.environ.get(name)
-        if raw:
+        if raw := _os.environ.get(name):
             value = int(raw)
             if value < 0:
-                raise ValueError("%s must be non-negative, got %d" % (name, value))
+                raise ValueError(f"{name} must be non-negative, got {value}")
             setter(value)
 
 
@@ -115,10 +115,12 @@ class TextFSMOptions:
         """
 
         def __init__(self, value: "TextFSMValue") -> None:
+            """Initialise the option for the given TextFSMValue."""
             self.value = value
 
         @property
         def name(self) -> str:
+            """Return the option's name."""
             return self.__class__.__name__.replace("option", "")
 
         def OnCreateOptions(self) -> None:
@@ -158,6 +160,7 @@ class TextFSMOptions:
         """The Value must be non-empty for the row to be recorded."""
 
         def OnSaveRecord(self) -> None:
+            """Skip the record if the value is empty."""
             if not self.value.value:
                 raise SkipRecord
 
@@ -165,21 +168,26 @@ class TextFSMOptions:
         """Value defaults to the previous line's value."""
 
         def OnCreateOptions(self) -> None:
+            """Initialise the remembered filldown value."""
             self._myvar = None
 
         def OnAssignVar(self) -> None:
+            """Remember the newly assigned value for subsequent records."""
             self._myvar = self.value.value
 
         def OnClearVar(self) -> None:
+            """Restore the remembered value when clearing the record."""
             self.value.value = self._myvar
 
         def OnClearAllVar(self) -> None:
+            """Clear the remembered filldown value."""
             self._myvar = None
 
     class Fillup(OptionBase):
         """Like Filldown, but upwards until it finds a non-empty entry."""
 
         def OnAssignVar(self) -> None:
+            """Back-fill earlier records whose column is still empty."""
             # If value is set, copy up the results table, until we
             # see a set item.
             if self.value.value:
@@ -212,9 +220,11 @@ class TextFSMOptions:
         """
 
         def OnCreateOptions(self) -> None:
+            """Initialise the accumulated list."""
             self.OnClearAllVar()
 
         def OnAssignVar(self) -> None:
+            """Append the matched string (or nested group dict) to the list."""
             # Nested matches will have more than one match group
             if self.value.compiled_regex.groups > 1:
                 match = self.value.compiled_regex.match(self.value.value)
@@ -228,13 +238,16 @@ class TextFSMOptions:
                 self._value.append(self.value.value)
 
         def OnClearVar(self) -> None:
+            """Reset the accumulated list unless Filldown is also set."""
             if "Filldown" not in self.value.OptionNames():
                 self._value = []
 
         def OnClearAllVar(self) -> None:
+            """Clear the accumulated list."""
             self._value = []
 
         def OnSaveRecord(self) -> None:
+            """Copy the accumulated list into the value before saving."""
             self.value.value = list(self._value)
 
 
@@ -339,7 +352,7 @@ class TextFSMValue:
 
         if len(self.name) > self.max_name_len or "\\" in self.name:
             raise TextFSMTemplateError(
-                "Invalid Value name '%s' or name too long." % self.name,
+                f"Invalid Value name '{self.name}' or name too long.",
             )
 
         if (
@@ -349,14 +362,14 @@ class TextFSMValue:
             or self.regex[-2] == "\\"
         ):
             raise TextFSMTemplateError(
-                "Value '%s' must be contained within a '()' pair." % self.regex,
+                f"Value '{self.regex}' must be contained within a '()' pair.",
             )
         try:
             compiled_regex = re.compile(self.regex)
         except re.error as exc:
             raise TextFSMTemplateError(str(exc)) from exc
 
-        self.template = "(?P<%s>%s" % (self.name, self.regex[1:])
+        self.template = f"(?P<{self.name}>{self.regex[1:]}"
 
         # Compile and store the regex object only on List-type values for use in
         # nested matching
@@ -399,13 +412,13 @@ class TextFSMValue:
 
         # Check for duplicate option declaration
         if name in [option.name for option in self.options]:
-            raise TextFSMTemplateError('Duplicate option "%s"' % name)
+            raise TextFSMTemplateError(f'Duplicate option "{name}"')
 
         # Create the option object
         try:
             option = self._options_cls.GetOption(name)(self)  # ty: ignore[missing-union-attribute]
         except AttributeError as exc:
-            raise TextFSMTemplateError('Unknown option "%s"' % name) from exc
+            raise TextFSMTemplateError(f'Unknown option "{name}"') from exc
 
         self.options.append(option)
 
@@ -417,18 +430,15 @@ class TextFSMValue:
         """Prints out the FSM Value, mimic the input file."""
 
         if self.options:
-            return "Value %s %s %s" % (
-                ",".join(self.OptionNames()),
-                self.name,
-                self.regex,
-            )
-        return "Value %s %s" % (self.name, self.regex)
+            return f"Value {','.join(self.OptionNames())} {self.name} {self.regex}"
+        return f"Value {self.name} {self.regex}"
 
 
 class CopyableRegexObject:
     """Like a re.RegexObject, but can be copied."""
 
     def __init__(self, pattern: str) -> None:
+        """Compile and store the regular expression pattern."""
         self.pattern = pattern
         self.regex = re.compile(pattern)
 
@@ -444,23 +454,28 @@ class CopyableRegexObject:
         return obj
 
     def __getattr__(self, name: str) -> Any:
+        """Compile and cache ``regex`` on first access for lazy instances."""
         if name == "regex" and "pattern" in self.__dict__:
             self.regex = re.compile(self.__dict__["pattern"])
             return self.regex
         raise AttributeError(
-            "'%s' object has no attribute '%s'" % (type(self).__name__, name),
+            f"'{type(self).__name__}' object has no attribute '{name}'",
         )
 
     def match(self, *args: Any, **kwargs: Any) -> re.Match[str] | None:  # pylint: disable=invalid-name
+        """Delegate ``match`` to the underlying compiled regex."""
         return self.regex.match(*args, **kwargs)
 
     def sub(self, *args: Any, **kwargs: Any) -> str:  # pylint: disable=invalid-name
+        """Delegate ``sub`` to the underlying compiled regex."""
         return self.regex.sub(*args, **kwargs)
 
     def __copy__(self) -> "CopyableRegexObject":
+        """Return a shallow copy compiled from the same pattern."""
         return CopyableRegexObject(self.pattern)
 
     def __deepcopy__(self, unused_memo: object) -> "CopyableRegexObject":
+        """Return a deep copy compiled from the same pattern."""
         return self.__copy__()
 
 
@@ -533,15 +548,12 @@ class TextFSMRule:
         line = line.strip()
         if not line:
             raise TextFSMTemplateError(
-                "Null data in FSMRule. Line: %s" % self.line_num,
+                f"Null data in FSMRule. Line: {self.line_num}",
             )
 
         # Is there '->' action present.
         match_action = self.MATCH_ACTION.match(line)
-        if match_action:
-            self.match = match_action.group("match")
-        else:
-            self.match = line
+        self.match = match_action.group("match") if match_action else line
 
         # Replace ${varname} entries.
         self.regex = self.match
@@ -550,8 +562,8 @@ class TextFSMRule:
                 self.regex = string.Template(self.match).substitute(var_map)
             except (ValueError, KeyError) as exc:
                 raise TextFSMTemplateError(
-                    "Duplicate or invalid variable substitution: '%s'. Line: %s."
-                    % (self.match, self.line_num),
+                    f"Duplicate or invalid variable substitution: '{self.match}'. "
+                    f"Line: {self.line_num}.",
                 ) from exc
 
         try:
@@ -559,26 +571,24 @@ class TextFSMRule:
             self.regex_obj = CopyableRegexObject(self.regex)
         except re.error as exc:
             raise TextFSMTemplateError(
-                "Invalid regular expression: '%s'. Line: %s." % (self.regex, self.line_num),
+                f"Invalid regular expression: '{self.regex}'. Line: {self.line_num}.",
             ) from exc
 
         # No '->' present, so done.
         if not match_action:
             return
 
-        # Attempt to match line.record operation.
-        action_re = self.ACTION_RE.match(match_action.group("action"))
+        # Attempt to match line.record, record-only, or implicit-default action.
+        action = match_action.group("action")
+        action_re = (
+            self.ACTION_RE.match(action)
+            or self.ACTION2_RE.match(action)
+            or self.ACTION3_RE.match(action)
+        )
         if not action_re:
-            # Attempt to match record operation.
-            action_re = self.ACTION2_RE.match(match_action.group("action"))
-            if not action_re:
-                # Math implicit defaults with an optional new state.
-                action_re = self.ACTION3_RE.match(match_action.group("action"))
-                if not action_re:
-                    # Last attempt, match an optional new state only.
-                    raise TextFSMTemplateError(
-                        "Badly formatted rule '%s'. Line: %s." % (line, self.line_num),
-                    )
+            raise TextFSMTemplateError(
+                f"Badly formatted rule '{line}'. Line: {self.line_num}.",
+            )
 
         # We have an Line operator.
         if "ln_op" in action_re.groupdict() and action_re.group("ln_op"):
@@ -597,14 +607,14 @@ class TextFSMRule:
         # checking that Continue does not.
         if self.line_op == "Continue" and self.new_state:
             raise TextFSMTemplateError(
-                "Action '%s' with new state %s specified. Line: %s."
-                % (self.line_op, self.new_state, self.line_num),
+                f"Action '{self.line_op}' with new state {self.new_state} "
+                f"specified. Line: {self.line_num}.",
             )
 
         # Check that an error message is present only with the 'Error' operator.
         if self.line_op != "Error" and self.new_state and not re.match(r"\w+", self.new_state):
             raise TextFSMTemplateError(
-                "Alphanumeric characters only in state names. Line: %s." % (self.line_num),
+                f"Alphanumeric characters only in state names. Line: {self.line_num}.",
             )
 
     @classmethod
@@ -631,20 +641,18 @@ class TextFSMRule:
     def __str__(self) -> str:
         """Prints out the FSM Rule, mimic the input file."""
 
-        operation = ""
-        if self.line_op and self.record_op:
-            operation = "."
+        operation = "." if self.line_op and self.record_op else ""
 
-        operation = "%s%s%s" % (self.line_op, operation, self.record_op)
+        operation = f"{self.line_op}{operation}{self.record_op}"
 
-        new_state = " " + self.new_state if operation and self.new_state else self.new_state
+        new_state = f" {self.new_state}" if operation and self.new_state else self.new_state
 
         # Print with implicit defaults.
         if not (operation or new_state):
-            return "  %s" % self.match
+            return f"  {self.match}"
 
         # Non defaults.
-        return "  %s -> %s%s" % (self.match, operation, new_state)
+        return f"  {self.match} -> {operation}{new_state}"
 
 
 class TextFSM:
@@ -743,6 +751,7 @@ class TextFSM:
         self.Reset()
 
     def __getattr__(self, name: str) -> Any:
+        """Materialise lazy Python state on first access to internal FSM attributes."""
         # Only called for attributes missing from the instance: builds the Python
         # object model (values, states, ...) of a natively compiled template the
         # first time any part of it is requested.
@@ -750,7 +759,7 @@ class TextFSM:
             self._Materialize()
             return self.__dict__[name]
         raise AttributeError(
-            "'%s' object has no attribute '%s'" % (type(self).__name__, name),
+            f"'{type(self).__name__}' object has no attribute '{name}'",
         )
 
     def _NativeLazy(self) -> bool:
@@ -766,7 +775,6 @@ class TextFSM:
         m = self._machine
         if program is None or m is None:
             return
-        self._lazy = None
         values_desc, states_desc = program.describe()
         values = [
             TextFSMValue._FromParts(
@@ -835,6 +843,9 @@ class TextFSM:
         )
         _ExportMachineState(m, values, slots)
         d.setdefault("_cur_state", state_lists[m.state_index])
+        # Clear _lazy only after every lazy attribute is in __dict__, so
+        # concurrent readers under free-threading never see AttributeError.
+        self._lazy = None
 
     def _NativeStateIndex(self) -> int | None:
         """Index of _cur_state if the object model still matches the program."""
@@ -885,10 +896,7 @@ class TextFSM:
                 ):
                     return None
         cur = d.get("_cur_state")
-        for i, rule_list in enumerate(state_lists):
-            if rule_list is cur:
-                return i
-        return None
+        return next((i for i, rule_list in enumerate(state_lists) if rule_list is cur), None)
 
     def _NativeParseText(self, text: str | None, eof: bool) -> bool:
         """Runs ParseText in the Rust core; False if it cannot be used."""
@@ -951,14 +959,12 @@ class TextFSM:
     def __str__(self) -> str:
         """Returns the FSM template, mimicing the input file."""
 
-        result = "\n".join([str(value) for value in self.values])
-        result += "\n"
+        result = "\n".join(str(value) for value in self.values) + "\n"
 
         for state in self.state_list:
-            result += "\n%s\n" % state
-            state_rules = "\n".join([str(rule) for rule in self.states[state]])
-            if state_rules:
-                result += state_rules + "\n"
+            result += f"\n{state}\n"
+            if state_rules := "\n".join(str(rule) for rule in self.states[state]):
+                result += f"{state_rules}\n"
 
         return result
 
@@ -998,10 +1004,7 @@ class TextFSM:
 
     def _GetValue(self, name: str) -> TextFSMValue | None:
         """Returns the TextFSMValue object natching the requested name."""
-        for value in self.values:
-            if value.name == name:
-                return value
-        return None
+        return next((value for value in self.values if value.name == name), None)
 
     def _AppendRecord(self) -> None:
         """Adds current record to result if well formed."""
@@ -1095,20 +1098,19 @@ class TextFSM:
                     value.Parse(line)
                 except TextFSMTemplateError as exc:
                     raise TextFSMTemplateError(
-                        "%s Line %s." % (exc, self._line_num),
+                        f"{exc} Line {self._line_num}.",
                     ) from exc
 
                 if value.name in self.header:
                     raise TextFSMTemplateError(
-                        "Duplicate declarations for Value '%s'. Line: %s."
-                        % (value.name, self._line_num),
+                        f"Duplicate declarations for Value '{value.name}'. Line: {self._line_num}.",
                     )
 
                 try:
                     self._ValidateOptions(value)
                 except TextFSMTemplateError as exc:
                     raise TextFSMTemplateError(
-                        "%s Line %s." % (exc, self._line_num),
+                        f"{exc} Line {self._line_num}.",
                     ) from exc
 
                 self.values.append(value)
@@ -1118,7 +1120,7 @@ class TextFSM:
                 raise TextFSMTemplateError("No Value definitions found.")
             else:
                 raise TextFSMTemplateError(
-                    "Expected blank line after last Value entry. Line: %s." % (self._line_num),
+                    f"Expected blank line after last Value entry. Line: {self._line_num}.",
                 )
 
     def _ValidateOptions(self, value: TextFSMValue) -> None:
@@ -1166,13 +1168,13 @@ class TextFSM:
                     or line in TextFSMRule.RECORD_OP
                 ):
                     raise TextFSMTemplateError(
-                        "Invalid state name: '%s'. Line: %s" % (line, self._line_num),
+                        f"Invalid state name: '{line}'. Line: {self._line_num}",
                     )
 
                 state_name = line
                 if state_name in self.states:
                     raise TextFSMTemplateError(
-                        "Duplicate state name: '%s'. Line: %s" % (line, self._line_num),
+                        f"Duplicate state name: '{state_name}'. Line: {self._line_num}",
                     )
                 self.states[state_name] = []
                 self.state_list.append(state_name)
@@ -1194,7 +1196,7 @@ class TextFSM:
             # A rule within a state, starts with 1 or 2 spaces, or a tab.
             if not line.startswith((" ^", "  ^", "\t^")):
                 raise TextFSMTemplateError(
-                    "Missing white space or carat ('^') before rule. Line: %s" % self._line_num,
+                    f"Missing white space or carat ('^') before rule. Line: {self._line_num}",
                 )
 
             self.states[state_name].append(
@@ -1245,7 +1247,7 @@ class TextFSM:
 
                 if rule.new_state not in self.states:
                     raise TextFSMTemplateError(
-                        "State '%s' not found, referenced in state '%s'" % (rule.new_state, state),
+                        f"State '{rule.new_state}' not found, referenced in state '{state}'",
                     )
 
         return True
@@ -1270,9 +1272,7 @@ class TextFSM:
         if self._NativeParseText(text, eof):
             return self._result
 
-        lines = []
-        if text:
-            lines = text.splitlines()
+        lines = text.splitlines() if text else []
 
         for line in lines:
             self._CheckLine(line)
@@ -1305,7 +1305,6 @@ class TextFSM:
         """
 
         result_lists = self.ParseText(text, eof)
-        result_dicts = []
 
         if (
             self._program is not None
@@ -1322,10 +1321,7 @@ class TextFSM:
             header = self.header
             return [dict(zip(header, row)) for row in result_lists]
 
-        for row in result_lists:
-            result_dicts.append(dict(zip(self.header, row)))
-
-        return result_dicts
+        return [dict(zip(self.header, row)) for row in result_lists]
 
     def _CheckLine(self, line: str) -> None:
         """Passes the line through each rule until a match is made.
@@ -1334,8 +1330,7 @@ class TextFSM:
           line: A string, the current input line.
         """
         for rule in self._cur_state:  # ty: ignore[not-iterable]
-            matched = self._CheckRule(rule, line)
-            if matched:
+            if matched := self._CheckRule(rule, line):
                 for name, text in matched.groupdict().items():
                     if text is None and self.SKIP_NONPARTICIPATING_GROUPS:
                         continue  # Group not part of the matched branch.
@@ -1421,12 +1416,11 @@ class TextFSM:
         if rule.line_op == "Error":
             if rule.new_state:
                 raise TextFSMError(
-                    "Error: %s. Rule Line: %s. Input Line: %s."
-                    % (rule.new_state, rule.line_num, line),
+                    f"Error: {rule.new_state}. Rule Line: {rule.line_num}. Input Line: {line}.",
                 )
 
             raise TextFSMError(
-                "State Error raised. Rule Line: %s. Input Line: %s" % (rule.line_num, line),
+                f"State Error raised. Rule Line: {rule.line_num}. Input Line: {line}",
             )
 
         # Continue: carry on with the current line, without returning to the
@@ -1450,17 +1444,12 @@ class TextFSM:
         else:
             valid = self._options_cls.ValidOptions()
         if attribute not in valid:
-            raise ValueError("'%s': Not a valid attribute." % attribute)
+            raise ValueError(f"'{attribute}': Not a valid attribute.")
 
         if self._program is not None and self._NativeLazy():
             return self._program.values_by_attrib(attribute)
 
-        result = []
-        for value in self.values:
-            if attribute in value.OptionNames():
-                result.append(value.name)
-
-        return result
+        return [value.name for value in self.values if attribute in value.OptionNames()]
 
 
 # Methods and attributes that, when overridden on a subclass or instance, must
@@ -1516,16 +1505,18 @@ def _CanFastHeader(fsm: TextFSM) -> bool:
     ) and _HEADER_HOOK_NAMES.isdisjoint(fsm.__dict__)
 
 
-_BUILTIN_VALID_OPTIONS: dict[int, frozenset[str]] = {}
+_BUILTIN_VALID_OPTIONS: tuple[tuple[tuple[str, Any], ...], frozenset[str]] | None = None
 
 
 def _BuiltinValidOptions() -> frozenset[str]:
-    """TextFSMOptions.ValidOptions(), recomputed if the class gains members."""
-    key = len(vars(TextFSMOptions))
-    valid = _BUILTIN_VALID_OPTIONS.get(key)
-    if valid is None:
-        _BUILTIN_VALID_OPTIONS.clear()
-        valid = _BUILTIN_VALID_OPTIONS[key] = frozenset(TextFSMOptions.ValidOptions())
+    """TextFSMOptions.ValidOptions(), recomputed if the class changes."""
+    global _BUILTIN_VALID_OPTIONS
+    key = tuple(vars(TextFSMOptions).items())
+    cached = _BUILTIN_VALID_OPTIONS
+    if cached is not None and cached[0] == key:
+        return cached[1]
+    valid = frozenset(TextFSMOptions.ValidOptions())
+    _BUILTIN_VALID_OPTIONS = (key, valid)
     return valid
 
 

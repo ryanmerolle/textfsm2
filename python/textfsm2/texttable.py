@@ -54,7 +54,10 @@ class Row(dict):
       values: List of row's values.
     """
 
+    _rev: int = 0
+
     def __init__(self, *args: Any, **kwargs: Any) -> None:
+        """Initialise an empty Row."""
         super().__init__(*args, **kwargs)
         self._keys: list[Any] = []
         self._values: list[Any] = []
@@ -62,12 +65,17 @@ class Row(dict):
         self.table: TextTable | None = None
         self._color: list[str] | None = None
         self._index: dict[Any, int] = {}
+        self._rev = 0
 
     def _BuildIndex(self) -> None:
-        """Recreate the key index."""
-        self._index = {}
+        """Recreate the key index (first occurrence wins, matching list.index)."""
+        index: dict[Any, int] = {}
         for i, k in enumerate(self._keys):
-            self._index[k] = i
+            try:  # noqa: SIM105
+                index.setdefault(k, i)
+            except TypeError:
+                pass
+        self._index = index
 
     def __getitem__(self, column: Any) -> Any:
         """Support for [] notation.
@@ -86,17 +94,19 @@ class Row(dict):
             idx = self._index.get(column)
             if idx is not None:
                 return self._values[idx]
-            raise IndexError('No such column "%s" in row.' % column)
+            raise IndexError(f'No such column "{column}" in row.')
 
         if isinstance(column, (list, tuple)):
-            ret = []
-            for col in column:
-                ret.append(self[col])
-            return ret
+            return [self[col] for col in column]
 
         try:
             return self._values[self._index[column]]
         except (KeyError, TypeError, ValueError):
+            pass
+
+        try:
+            return self._values[self._keys.index(column)]
+        except ValueError:
             pass
 
         # Perhaps we have a range like '1', ':-1' or '1:'.
@@ -105,13 +115,16 @@ class Row(dict):
         except (IndexError, TypeError):
             pass
 
-        raise IndexError('No such column "%s" in row.' % column)
+        raise IndexError(f'No such column "{column}" in row.')
 
     def __contains__(self, value: object) -> bool:
+        """Return whether ``value`` is present in the row's values."""
         return value in self._values
 
     def __setitem__(self, column: Any, value: Any) -> None:
+        """Assign ``value`` to ``column``, appending the column if new."""
         keys = self._keys
+        self._rev += 1
         if self.table is not None:
             self.table._version += 1
             if self.row == 0:
@@ -142,20 +155,20 @@ class Row(dict):
         self._BuildIndex()
 
     def __iter__(self) -> Iterator[Any]:
+        """Iterate over the row's values in column order."""
         return iter(self._values)
 
     def __len__(self) -> int:
+        """Return the number of columns in the row."""
         return len(self._keys)
 
     def __str__(self) -> str:
-        ret = ""
-        for v in self._values:
-            ret += "%12s  " % v
-        ret += "\n"
-        return ret
+        """Format the row's values as fixed-width columns."""
+        return "".join(f"{v!s:>12}  " for v in self._values) + "\n"
 
     def __repr__(self) -> str:
-        return "%s(%r)" % (self.__class__.__name__, str(self))
+        """Return the string representation of the Row."""
+        return f"{self.__class__.__name__}({str(self)!r})"
 
     def get(self, column: Any, default_value: Any = None) -> Any:
         """Get an item from the Row by column name.
@@ -170,15 +183,10 @@ class Row(dict):
         """
         if type(column) is str:
             idx = self._index.get(column)
-            if idx is not None:
-                return self._values[idx]
-            return default_value
+            return self._values[idx] if idx is not None else default_value
 
         if isinstance(column, (list, tuple)):
-            ret = []
-            for col in column:
-                ret.append(self.get(col, default_value))
-            return ret
+            return [self.get(col, default_value) for col in column]
         # Perhaps we have a range like '1', ':-1' or '1:'.
         try:
             return self._values[column]
@@ -204,14 +212,16 @@ class Row(dict):
         try:
             return self._keys.index(column)
         except ValueError as exc:
-            raise ValueError('Column "%s" not found.' % column) from exc
+            raise ValueError(f'Column "{column}" not found.') from exc
 
     def iterkeys(self) -> Iterator[Any]:  # pylint: disable=invalid-name
+        """Iterate over the row's column names."""
         return iter(self._keys)
 
     def items(self) -> list[tuple[Any, Any]]:  # ty: ignore[incompatible-method-override]
+        """Return a list of ``(column, value)`` pairs in column order."""
         # TODO(harro): self.get(k) should work here but didn't ?
-        return [(k, self.__getitem__(k)) for k in self._keys]
+        return [(k, self[k]) for k in self._keys]
 
     def _GetValues(self) -> list[Any]:
         """Return the row's values."""
@@ -230,6 +240,7 @@ class Row(dict):
                 self._values.append(None)
         self._keys = list(values)
         self._BuildIndex()
+        self._rev += 1
         if self.table is not None:
             self.table._version += 1
             if self.row == 0:
@@ -253,9 +264,8 @@ class Row(dict):
         self._color = list(set(colors))
 
     def _GetColour(self) -> list[str] | None:
-        if self._color is None:
-            return None
-        return list(self._color)
+        """Return a copy of the row's colour specification, or None."""
+        return None if self._color is None else list(self._color)
 
     def _SetValues(self, values: Any) -> None:
         """Set values from supplied dictionary or list.
@@ -304,8 +314,9 @@ class Row(dict):
 
         else:
             raise TypeError(
-                "Supplied argument must be Row, dict or list, not %s" % type(values),
+                f"Supplied argument must be Row, dict or list, not {type(values)}",
             )
+        self._rev += 1
         if self.table is not None:
             self.table._version += 1
 
@@ -324,7 +335,7 @@ class Row(dict):
             row_index += len(self)
 
         if not 0 <= row_index < len(self):
-            raise IndexError('Index "%s" is out of bounds.' % row_index)
+            raise IndexError(f'Index "{row_index}" is out of bounds.')
 
         new_row = Row()
         for idx in self.header:
@@ -335,6 +346,7 @@ class Row(dict):
         self._values = new_row.values
         del new_row
         self._BuildIndex()
+        self._rev += 1
         if self.table is not None:
             self.table._version += 1
             if self.row == 0:
@@ -368,9 +380,13 @@ class TextTable:
         """
         self.row_class = row_class
         self.separator = ", "
+        self._row_index = 1
+        self._table: list[Any] = [[]]
+        self._iterator = 0
         self.Reset()
 
     def Reset(self) -> None:
+        """Reset the table to an empty state."""
         self._row_index = 1
         # The header row is a placeholder list until a header is set.
         self._table: list[Any] = [[]]
@@ -386,7 +402,7 @@ class TextTable:
         if type(hdr) is not Row:
             return None
         cache = self._header_cache
-        if cache is not None and cache[0] is hdr and cache[1] == len(hdr._keys):
+        if cache is not None and cache[0] is hdr and cache[1] == hdr._rev:
             return cache[2], cache[3]
         keys = list(hdr)
         index: dict[str, int] = {}
@@ -394,17 +410,19 @@ class TextTable:
             if type(key) is not str or key in index:
                 return None
             index[key] = i
-        self._header_cache = (hdr, len(keys), keys, index)
+        self._header_cache = (hdr, hdr._rev, keys, index)
         return keys, index
 
     def __repr__(self) -> str:
-        return "%s(%r)" % (self.__class__.__name__, str(self))
+        """Return the string representation of the TextTable."""
+        return f"{self.__class__.__name__}({str(self)!r})"
 
     def __str__(self) -> str:
         """Displays table with pretty formatting."""
         return self.table
 
     def __incr__(self, incr: int = 1) -> None:
+        """Advance the current row index by ``incr``."""
         self._SetRowIndex(self._row_index + incr)
 
     def __contains__(self, name: object) -> bool:
@@ -420,6 +438,7 @@ class TextTable:
         return next(self)
 
     def __next__(self) -> Iterator[Any]:
+        """Yield each non-header row while preserving nested iteration state."""
         # Maintain a counter so a row can know what index it is.
         # Save the old value to support nested interations.
         old_iter = self._iterator
@@ -463,9 +482,18 @@ class TextTable:
         Raises:
           TableError: When an invalid row entry is Append()'d
         """
-        flat = lambda x: x if isinstance(x, str) else "".join([flat(y) for y in x])
+
+        def _Flat(x: Any) -> str:
+            """Flatten nested string/list cell values into a single string."""
+            return x if isinstance(x, str) else "".join(_Flat(y) for y in x)
+
         if function is None:
-            function = lambda row: bool(flat(row.values))
+
+            def _NonEmpty(row: Any) -> bool:
+                """Return whether the row has at least one non-empty value."""
+                return bool(_Flat(row.values))
+
+            function = _NonEmpty
 
         new_table = self.__class__()
         # pylint: disable=protected-access
@@ -492,8 +520,7 @@ class TextTable:
         # pylint: disable=protected-access
         new_table._table = [copy.deepcopy(self.header)]
         for row in self:
-            filtered_row = function(row)
-            if filtered_row:
+            if filtered_row := function(row):
                 new_table.Append(filtered_row)
         return new_table
 
@@ -560,12 +587,9 @@ class TextTable:
         if keys:
             for k in keys:
                 if k not in self._Header():
-                    raise IndexError("Unknown key: '%s'" % k)
+                    raise IndexError(f"Unknown key: '{k}'")
 
-        extend_with = []
-        for column in table.header:
-            if column not in self.header:
-                extend_with.append(column)
+        extend_with = [column for column in table.header if column not in self.header]
 
         if not extend_with:
             return
@@ -623,7 +647,7 @@ class TextTable:
             result = []
             for col in columns:
                 if col not in self.header:
-                    raise TableError("Column header %s not known in table." % col)
+                    raise TableError(f"Column header {col} not known in table.")
                 result.append(row[self.header.index(col)])
             row = result
         return row
@@ -643,7 +667,7 @@ class TextTable:
             row = self._row_index
 
         if row > self.size:
-            raise TableError("Entry %s beyond table size %s." % (row, self.size))
+            raise TableError(f"Entry {row} beyond table size {self.size}.")
 
         self._table[row].values = new_values
 
@@ -662,19 +686,19 @@ class TextTable:
         self._version += 1
 
     def _SetRowIndex(self, row: int) -> None:
+        """Set the current 1-based row index."""
         if not row or row > self.size:
-            raise TableError("Entry %s beyond table size %s." % (row, self.size))
+            raise TableError(f"Entry {row} beyond table size {self.size}.")
         self._row_index = row
 
     def _GetRowIndex(self) -> int:
+        """Return the current 1-based row index."""
         return self._row_index
 
     def _GetSize(self) -> int:
         """Returns number of rows in table."""
 
-        if not self._table:
-            return 0
-        return len(self._table) - 1
+        return len(self._table) - 1 if self._table else 0
 
     def _GetTable(self) -> str:
         """Returns table, with column headers and separators.
@@ -683,13 +707,9 @@ class TextTable:
           The whole table including headers as a string. Each row is
           joined by a newline and each entry by self.separator.
         """
-        result = []
         # Avoid the global lookup cost on each iteration.
         lstr = str
-        for row in self._table:
-            result.append("%s\n" % self.separator.join(lstr(v) for v in row))
-
-        return "".join(result)
+        return "".join(f"{self.separator.join(lstr(v) for v in row)}\n" for row in self._table)
 
     def _SetTable(self, table: "TextTable") -> None:
         """Sets table, with column headers and separators."""
@@ -766,7 +786,7 @@ class TextTable:
             if stripped_len + 2 > col_size:
                 raise TableError("String contains words that do not fit in column.")
 
-            result.append(" %-*s" % (col_size - 1 + ansi_color_adds, current_line))
+            result.append(f" {current_line:<{col_size - 1 + ansi_color_adds}}")
 
         return result
 
@@ -968,8 +988,8 @@ class TextTable:
             header = terminal.AnsiText(header, command_list=self._Header().color)
         # Add double line delimiter between header and main body.
         if display_header:
-            return "%s\n%s" % (header, "".join(body_list))
-        return "%s" % "".join(body_list)
+            return f"{header}\n{''.join(body_list)}"
+        return "".join(body_list)
 
     def LabelValueTable(self, label_list: list[Any] | None = None) -> str:
         """Returns whole table as rows of name/value pairs.
@@ -993,14 +1013,11 @@ class TextTable:
         # Ensure all labels are valid.
         for label in label_list:
             if label not in self._Header():
-                raise TableError("Invalid label prefix: %s." % label)
+                raise TableError(f"Invalid label prefix: {label}.")
 
-        sorted_list = []
-        for header in self._Header():
-            if header in label_list:
-                sorted_list.append(header)
+        sorted_list = [header for header in self._Header() if header in label_list]
 
-        label_str = "# LABEL %s\n" % ".".join(sorted_list)
+        label_str = f"# LABEL {'.'.join(sorted_list)}\n"
 
         body = []
         for row in self:
@@ -1012,13 +1029,12 @@ class TextTable:
                     # Set prefix.
                     label_prefix.append(value)
                 else:
-                    value_list.append("%s %s" % (key, value))
+                    value_list.append(f"{key} {value}")
 
-            body.append(
-                "".join(["%s.%s\n" % (".".join(label_prefix), v) for v in value_list]),
-            )
+            prefix = ".".join(label_prefix)
+            body.append("".join(f"{prefix}.{v}\n" for v in value_list))
 
-        return "%s%s" % (label_str, "".join(body))
+        return f"{label_str}{''.join(body)}"
 
     table = property(_GetTable, _SetTable, doc="Whole table")
     row = property(_GetRow, _SetRow, doc="Current row")
@@ -1039,10 +1055,7 @@ class TextTable:
         Raises:
           IndexError: The specified column does not exist.
         """
-        for row in self._table[1:]:
-            if row[column] == value:
-                return row
-        return None
+        return next((row for row in self._table[1:] if row[column] == value), None)
 
     def AddColumn(self, column: Any, default: Any = "", col_index: int = -1) -> None:
         """Appends a new column to the table.
@@ -1056,7 +1069,7 @@ class TextTable:
           TableError: Column name already exists.
         """
         if column in self.header:
-            raise TableError("Column %r already in table." % column)
+            raise TableError(f"Column {column!r} already in table.")
         if col_index == -1:
             self._table[0][column] = column
             for i in range(1, len(self._table)):
@@ -1172,7 +1185,7 @@ class TextTable:
             for entry in header_list:
                 entry = entry.strip()
                 if entry in header_row:
-                    raise TableError("Duplicate header entry %r." % entry)
+                    raise TableError(f"Duplicate header entry {entry!r}.")
 
                 header_row[entry] = entry
             header_row.row = 0
@@ -1187,7 +1200,7 @@ class TextTable:
                 continue
 
             lst = line.split(separator)
-            lst = [l.strip() for l in lst]
+            lst = [cell.strip() for cell in lst]
             if header and len(lst) != header_length:
                 # Silently drop illegal line entries
                 continue
@@ -1224,4 +1237,4 @@ class TextTable:
         try:
             return self.header.index(name)
         except ValueError as exc:
-            raise TableError("Unknown index name %s." % name) from exc
+            raise TableError(f"Unknown index name {name}.") from exc

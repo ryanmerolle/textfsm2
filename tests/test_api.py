@@ -2,6 +2,7 @@
 
 import contextlib
 import copy
+import importlib.util
 import io
 import os
 import pickle
@@ -561,3 +562,72 @@ def test_nonword_boundary_matches_cpython(pattern: str) -> None:
     if sys.version_info < (3, 14):
         assert fsm._program is not None
         assert {engine for _, engine in fsm._program.engines()} == {"python"}
+
+
+def test_row_duplicate_and_unhashable_keys():
+    row = texttable.Row()
+    row.header = ["A", "A", "B"]
+    row.values = ["first", "second", "third"]
+    assert row["A"] == "first"
+    assert row.get("A") == "first"
+
+    unhashable = {"k": 1}
+    row2 = texttable.Row()
+    row2._keys = [unhashable, "ok"]
+    row2._values = ["val1", "val2"]
+    row2._BuildIndex()
+    assert row2["ok"] == "val2"
+    assert row2[unhashable] == "val1"
+
+
+def test_inplace_header_mutation_invalidates_caches(tmp_path):
+    tbl = texttable.TextTable()
+    tbl.header = ["A", "B"]
+    tbl.Append(["1", "2"])
+    # Mutate header cell in-place (same length; header row has row.table is None).
+    tbl[0]["A"] = "X"
+    tbl.Append(["3", "4"])
+    assert tbl[2].header == ["X", "B"]
+    assert tbl[2]["X"] == "3"
+
+    idx_file = tmp_path / "index"
+    idx_file.write_text("Template, Platform, Command\nt.textfsm, cisco_ios, show version\n")
+    idx = clitable.IndexTable(file_path=str(idx_file))
+    assert idx.GetRowMatch({"Platform": "cisco_ios", "Command": "show version"}) == 1
+    assert idx.compiled is not None
+    # Mutate header in-place: fast index must invalidate and fall back cleanly.
+    idx.compiled[0]["Command"] = "Cmd"
+    assert idx.GetRowMatch({"Platform": "cisco_ios", "Command": "show version"}) == 1
+    assert idx._fast_index is None
+    assert idx.GetRowMatch({"Platform": "cisco_ios", "Command": "nope"}) == 0
+
+
+def test_rewrite_readme_urls():
+    script = HERE.parent / "scripts" / "rewrite_readme_urls.py"
+    if not script.is_file():
+        pytest.skip("scripts/rewrite_readme_urls.py not present (e.g. sdist)")
+    spec = importlib.util.spec_from_file_location("rewrite_readme_urls", script)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    sample = (
+        "<picture>\n"
+        '  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dark.svg">\n'
+        '  <img src="./docs/assets/light.svg" alt="chart">\n'
+        '  <img src="https://example.com/keep.svg">\n'
+        "</picture>\n"
+        "See [contrib](CONTRIBUTING.md), [rel](./docs/guide.md), "
+        "[web](https://example.com), [mail](mailto:a@b.c), and [sec](#install).\n"
+    )
+    out = mod.rewrite_readme(sample, repo="owner/repo", ref="v1.0.0")
+    raw = "https://raw.githubusercontent.com/owner/repo/v1.0.0"
+    blob = "https://github.com/owner/repo/blob/v1.0.0"
+    assert f'srcset="{raw}/docs/assets/dark.svg"' in out
+    assert f'src="{raw}/docs/assets/light.svg"' in out
+    assert 'src="https://example.com/keep.svg"' in out
+    assert f"[contrib]({blob}/CONTRIBUTING.md)" in out
+    assert f"[rel]({blob}/docs/guide.md)" in out
+    assert "[web](https://example.com)" in out
+    assert "[mail](mailto:a@b.c)" in out
+    assert "[sec](#install)" in out
