@@ -650,6 +650,28 @@ def test_inplace_header_mutation_invalidates_caches(tmp_path):
     assert idx.GetRowMatch({"Platform": "cisco_ios", "Command": "nope"}) == 0
 
 
+def test_header_list_mutation_bypassing_row_api():
+    # The header row's .header/.values lists are public; mutating them directly
+    # does not go through Row, so the header cache must check the live values.
+    # Expected results are textfsm's (no cache: NewRow iterates the header row).
+    tbl = texttable.TextTable()
+    tbl.header = ["a", "b"]
+    tbl.Append(["1", "2"])
+    hdr = tbl.header
+    hdr.header.append("c")
+    hdr.values.append("C")
+    assert tbl.NewRow().header == ["a", "b", "C"]
+    with pytest.raises(TypeError, match="Supplied list length != row length"):
+        tbl.Append(["x", "y"])
+    tbl.Append(["x", "y", "z"])
+    assert tbl[2]["C"] == "z"
+
+    hdr.values[0] = "A"  # Same width, renamed in place.
+    assert tbl.NewRow().header == ["A", "b", "C"]
+    tbl.Append(["p", "q", "r"])
+    assert tbl[3]["A"] == "p"
+
+
 def test_rewrite_readme_urls():
     script = HERE.parent / "scripts" / "rewrite_readme_urls.py"
     if not script.is_file():

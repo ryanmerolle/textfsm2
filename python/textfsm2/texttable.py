@@ -369,7 +369,7 @@ class TextTable:
     """
 
     _version: int = 0
-    _header_cache: tuple[Row, int, list[str], dict[str, int]] | None = None
+    _header_cache: tuple[Row, list[str], dict[str, int]] | None = None
 
     def __init__(self, row_class: type[Row] = Row) -> None:
         """Initialises a new table.
@@ -392,7 +392,7 @@ class TextTable:
         self._table: list[Any] = [[]]
         self._iterator = 0  # While loop row index
         self._version: int = getattr(self, "_version", 0) + 1
-        self._header_cache: tuple[Row, int, list[str], dict[str, int]] | None = None
+        self._header_cache: tuple[Row, list[str], dict[str, int]] | None = None
 
     def _CachedHeaderParts(self) -> tuple[list[str], dict[str, int]] | None:
         """Cached (keys, index) for plain Row headers with unique str names."""
@@ -401,18 +401,20 @@ class TextTable:
         hdr = self._table[0]
         if type(hdr) is not Row:
             return None
-        rev = hdr._rev
         cache = self._header_cache
-        if cache is not None and cache[0] is hdr and cache[1] == rev:
-            return cache[2], cache[3]
+        # Compare against the live values rather than trusting _rev: the header's
+        # .header and .values lists are public and can be mutated in place
+        # without bumping it, and NewRow/Append must see what upstream's
+        # uncached loop over the header row would see.
+        if cache is not None and cache[0] is hdr and cache[1] == hdr._values:
+            return cache[1], cache[2]
         keys = list(hdr)
         index: dict[str, int] = {}
         for i, key in enumerate(keys):
             if type(key) is not str or key in index:
                 return None
             index[key] = i
-        if hdr._rev == rev:
-            self._header_cache = (hdr, rev, keys, index)
+        self._header_cache = (hdr, keys, index)
         return keys, index
 
     def __repr__(self) -> str:
