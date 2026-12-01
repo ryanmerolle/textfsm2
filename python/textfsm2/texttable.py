@@ -406,7 +406,16 @@ class TextTable:
         # .header and .values lists are public and can be mutated in place
         # without bumping it, and NewRow/Append must see what upstream's
         # uncached loop over the header row would see.
-        if cache is not None and cache[0] is hdr and cache[1] == hdr._values:
+        live = hdr._values
+        if (
+            cache is not None
+            and cache[0] is hdr
+            and len(live) == len(cache[1])
+            # Exact str only: other objects may compare equal to a cached name
+            # (or raise from __eq__); those go through the uncached path.
+            and all(type(v) is str for v in live)
+            and cache[1] == live
+        ):
             return cache[1], cache[2]
         keys = list(hdr)
         index: dict[str, int] = {}

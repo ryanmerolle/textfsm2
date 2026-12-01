@@ -671,6 +671,18 @@ def test_header_list_mutation_bypassing_row_api():
     tbl.Append(["p", "q", "r"])
     assert tbl[3]["A"] == "p"
 
+    # A non-str entry equal to the cached name is still a different key.
+    class EqualsA:
+        def __hash__(self):
+            return hash("A")
+
+        def __eq__(self, other):
+            return other is self or other == "A"
+
+    key = EqualsA()
+    hdr.values[0] = key
+    assert tbl.NewRow().header[0] is key
+
 
 def test_rewrite_readme_urls():
     script = HERE.parent / "scripts" / "rewrite_readme_urls.py"
