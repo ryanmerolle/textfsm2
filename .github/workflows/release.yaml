@@ -215,6 +215,11 @@ jobs:
       - name: Install the wheel
         shell: bash
         run: |
+          # Install first: uv matches `+gil` only against installed
+          # interpreters and never downloads for it, so runners without a
+          # preinstalled 3.11 or 3.15 (Linux, Windows ARM) found none. A plain
+          # `3.15` downloads the GIL build; `3.15t` the free-threaded one.
+          uv python install "$PYTHON"
           # `3.15` alone could resolve to 3.15t; ask for the GIL build.
           [[ "$PYTHON" == *t ]] || PYTHON="$PYTHON+gil"
           uv venv --python "$PYTHON" "$RUNNER_TEMP/venv"
