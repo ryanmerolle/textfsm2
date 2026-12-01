@@ -8,7 +8,7 @@ body:
     attributes:
       label: Page or section
       description: URL, file path or heading.
-      placeholder: https://ryanmerolle.github.io/textfsm2/compatibility/
+      placeholder: https://ryanmerolle.github.io/textfsm2/explanation/compatibility/
     validations:
       required: true
   - type: dropdown
