@@ -19,9 +19,12 @@ On a clean checkout of main, this:
    release unless `--no-gate` is given;
 7. commits all of that on a `release/vX.Y.Z` branch.
 
-Push the branch and merge its pull request; then tag the merge commit:
+Push the branch and merge its pull request; then tag its merge commit (not
+main's head, which may have moved on):
 
-  git tag vX.Y.Z origin/main && git push origin vX.Y.Z
+  sha=$(gh pr list --head release/vX.Y.Z --state merged \\
+        --json mergeCommit --jq '.[0].mergeCommit.oid')
+  git fetch origin && git tag vX.Y.Z "$sha" && git push origin vX.Y.Z
 
 The tag runs .github/workflows/release.yaml, which builds, tests and
 publishes the wheels, creates the GitHub release from the CHANGELOG section
@@ -323,9 +326,10 @@ def main(argv: list[str] | None = None) -> None:
         "Optionally, dry-run the release workflow on the branch (builds and tests\n"
         "every wheel, publishes nothing):\n\n"
         f"  gh workflow run release.yaml --ref {branch}\n\n"
-        "After the pull request is merged:\n\n"
-        "  git switch main && git pull\n"
-        f"  git tag v{version} && git push origin v{version}\n"
+        "After the pull request is merged, tag its merge commit:\n\n"
+        f"  sha=$(gh pr list --head {branch} --state merged --json mergeCommit "
+        "--jq '.[0].mergeCommit.oid')\n"
+        f'  git fetch origin && git tag v{version} "$sha" && git push origin v{version}\n'
     )
 
 

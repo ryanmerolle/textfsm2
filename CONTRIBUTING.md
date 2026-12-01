@@ -159,8 +159,13 @@ make release VERSION=0.2.0    # on a clean, up-to-date main
 git push -u origin release/v0.2.0 && gh pr create --fill
 gh workflow run release.yaml --ref release/v0.2.0   # optional dry run
 # after merging:
-git switch main && git pull && git tag v0.2.0 && git push origin v0.2.0
+sha=$(gh pr list --head release/v0.2.0 --state merged --json mergeCommit --jq '.[0].mergeCommit.oid')
+git fetch origin && git tag v0.2.0 "$sha" && git push origin v0.2.0
 ```
+
+Tag the release pull request's merge commit, not `main`: anything merged
+after it would otherwise be published without being reviewed as part of
+the release.
 
 `make release` sets the version in `Cargo.toml` (the only place it lives),
 measures coverage and ntc-templates performance against the previous release,
@@ -187,7 +192,10 @@ generated, since none of it is checked by a test:
 3. **Changelog against docs.** The `### Impact` section of `CHANGELOG.md`
    comes from the gate run (`scripts/bench/results/`), and the docs come from
    a separate `update_docs.py` run, so their figures differ within noise. Any
-   larger gap means one of the runs went wrong: rerun `make release`.
+   larger gap means one of the runs went wrong. A release pull request is
+   never regenerated: close it, delete its branch (`git push origin --delete
+   release/vX.Y.Z` and `git branch -D release/vX.Y.Z`), and run
+   `make release` again from a clean `main`.
 4. **Goals still hold.** Any ✗ in the free-threaded or performance tables
    misses a goal (README, "Goals"). Either fix it before tagging, or say so in
    the pull request and confirm that the floor that let it pass in

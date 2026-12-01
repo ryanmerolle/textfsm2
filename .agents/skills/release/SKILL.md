@@ -59,6 +59,8 @@ user asked for a commit.
 
 ## After merge
 
-Give the user the tag commands from `CONTRIBUTING.md` (tag the merge commit
-on `main`), and run them only on explicit approval. Afterwards, check the
+Give the user the tag commands from `CONTRIBUTING.md`, which tag the release
+pull request's merge commit by SHA, never `main`'s current head. Show the SHA
+and confirm it is the release merge, and run them only on explicit approval.
+Afterward, check the
 `Release` workflow run with `gh run list --workflow release.yaml`.
