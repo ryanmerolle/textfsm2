@@ -173,10 +173,13 @@ class IndexTable:
         compiled = self.compiled
         if type(compiled) is not texttable.TextTable:
             return None
+        version = compiled._version
         table_list = compiled._table
         if not table_list or type(table_list[0]) is not texttable.Row:
             return None
-        header_keys = list(table_list[0])
+        hdr = table_list[0]
+        hdr_rev = hdr._rev
+        header_keys = list(hdr)
         if not header_keys:
             return None
         col_index: dict[str, int] = {}
@@ -220,13 +223,14 @@ class IndexTable:
             if len(lit_buckets) >= 2:
                 indexed_cols[ci] = (lit_buckets, wild_rows, {})
 
-        hdr = table_list[0]
+        if compiled._version != version or compiled._table is not table_list or hdr._rev != hdr_rev:
+            return None
         return (
-            compiled._version,
+            version,
             table_list,
             len(table_list),
             hdr,
-            hdr._rev,
+            hdr_rev,
             col_index,
             rows,
             indexed_cols,

@@ -68,14 +68,17 @@ class Row(dict):
         self._rev = 0
 
     def _BuildIndex(self) -> None:
-        """Recreate the key index (first occurrence wins, matching list.index)."""
-        index: dict[Any, int] = {}
-        for i, k in enumerate(self._keys):
-            try:  # noqa: SIM105
-                index.setdefault(k, i)
-            except TypeError:
-                pass
-        self._index = index
+        """Recreate the key index."""
+        self._index = {k: i for i, k in enumerate(self._keys)}
+
+    def _BumpRevision(self) -> None:
+        """Advance the row revision and invalidate parent table caches."""
+        self._rev += 1
+        table = self.table
+        if table is not None:
+            table._version += 1
+            if self.row == 0:
+                table._header_cache = None
 
     def __getitem__(self, column: Any) -> Any:
         """Support for [] notation.
@@ -110,14 +113,8 @@ class Row(dict):
 
         try:
             return self._values[self._index[column]]
-        except KeyError:
+        except (KeyError, TypeError, ValueError):
             pass
-        except TypeError:
-            if type(column) is not slice:
-                try:
-                    return self._values[self._keys.index(column)]
-                except ValueError:
-                    pass
 
         # Perhaps we have a range like '1', ':-1' or '1:'.
         try:
@@ -134,17 +131,13 @@ class Row(dict):
     def __setitem__(self, column: Any, value: Any) -> None:
         """Assign ``value`` to ``column``, appending the column if new."""
         keys = self._keys
-        self._rev += 1
-        if self.table is not None:
-            self.table._version += 1
-            if self.row == 0:
-                self.table._header_cache = None
         if type(column) is str and type(self).__len__ is Row.__len__:
             # Fast path (textfsm2): for str keys list.index() finds the same first
             # match as the loop below, and the index can be extended in place
             # instead of rebuilt when it is in sync with the keys.
             try:
                 self._values[keys.index(column)] = value
+                self._BumpRevision()
                 return
             except ValueError:
                 pass
@@ -154,15 +147,20 @@ class Row(dict):
                 self._index[column] = len(keys) - 1
             else:
                 self._BuildIndex()
+            self._BumpRevision()
             return
         for i in range(len(self)):
             if self._keys[i] == column:
                 self._values[i] = value
+                self._BumpRevision()
                 return
         # No column found, add a new one.
         self._keys.append(column)
         self._values.append(value)
-        self._BuildIndex()
+        try:
+            self._BuildIndex()
+        finally:
+            self._BumpRevision()
 
     def __iter__(self) -> Iterator[Any]:
         """Iterate over the row's values in column order."""
@@ -249,12 +247,10 @@ class Row(dict):
             for _ in range(len(values)):
                 self._values.append(None)
         self._keys = list(values)
-        self._BuildIndex()
-        self._rev += 1
-        if self.table is not None:
-            self.table._version += 1
-            if self.row == 0:
-                self.table._header_cache = None
+        try:
+            self._BuildIndex()
+        finally:
+            self._BumpRevision()
 
     def _SetColour(self, value_list: Iterable[str] | None) -> None:
         """Sets row's colour attributes to a list of values in terminal.SGR."""
@@ -326,9 +322,7 @@ class Row(dict):
             raise TypeError(
                 f"Supplied argument must be Row, dict or list, not {type(values)}",
             )
-        self._rev += 1
-        if self.table is not None:
-            self.table._version += 1
+        self._BumpRevision()
 
     def Insert(self, key: Any, value: Any, row_index: int) -> None:
         """Inserts new values at a specified offset.
@@ -356,11 +350,7 @@ class Row(dict):
         self._values = new_row.values
         del new_row
         self._BuildIndex()
-        self._rev += 1
-        if self.table is not None:
-            self.table._version += 1
-            if self.row == 0:
-                self.table._header_cache = None
+        self._BumpRevision()
 
     color = property(_GetColour, _SetColour, doc="Colour spec of this row")
     header = property(_GetHeader, _SetHeader, doc="List of row's headers.")
@@ -411,8 +401,9 @@ class TextTable:
         hdr = self._table[0]
         if type(hdr) is not Row:
             return None
+        rev = hdr._rev
         cache = self._header_cache
-        if cache is not None and cache[0] is hdr and cache[1] == hdr._rev:
+        if cache is not None and cache[0] is hdr and cache[1] == rev:
             return cache[2], cache[3]
         keys = list(hdr)
         index: dict[str, int] = {}
@@ -420,7 +411,8 @@ class TextTable:
             if type(key) is not str or key in index:
                 return None
             index[key] = i
-        self._header_cache = (hdr, hdr._rev, keys, index)
+        if hdr._rev == rev:
+            self._header_cache = (hdr, rev, keys, index)
         return keys, index
 
     def __repr__(self) -> str:

@@ -568,16 +568,18 @@ def test_row_duplicate_and_unhashable_keys():
     row = texttable.Row()
     row.header = ["A", "A", "B"]
     row.values = ["first", "second", "third"]
-    assert row["A"] == "first"
-    assert row.get("A") == "first"
+    assert row["A"] == "second"
+    assert row.get("A") == "second"
 
     unhashable = {"k": 1}
+    with pytest.raises(IndexError):
+        _ = row[unhashable]
     row2 = texttable.Row()
-    row2._keys = [unhashable, "ok"]
-    row2._values = ["val1", "val2"]
-    row2._BuildIndex()
-    assert row2["ok"] == "val2"
-    assert row2[unhashable] == "val1"
+    with pytest.raises(TypeError):
+        row2.header = [unhashable, "ok"]
+    row3 = texttable.Row()
+    with pytest.raises(TypeError):
+        row3[unhashable] = "val1"
 
 
 def test_inplace_header_mutation_invalidates_caches(tmp_path):
@@ -589,6 +591,14 @@ def test_inplace_header_mutation_invalidates_caches(tmp_path):
     tbl.Append(["3", "4"])
     assert tbl[2].header == ["X", "B"]
     assert tbl[2]["X"] == "3"
+
+    # Append a new header column in-place: NewRow and Append enforce the new width.
+    tbl[0]["C"] = "C"
+    assert tbl.NewRow().header == ["X", "B", "C"]
+    with pytest.raises(TypeError):
+        tbl.Append(["5", "6"])
+    tbl.Append(["5", "6", "7"])
+    assert tbl[3]["C"] == "7"
 
     idx_file = tmp_path / "index"
     idx_file.write_text("Template, Platform, Command\nt.textfsm, cisco_ios, show version\n")
