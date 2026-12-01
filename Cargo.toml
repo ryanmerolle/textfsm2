@@ -33,13 +33,25 @@ memtests = []
 
 [dependencies]
 pyo3 = { version = "0.30", features = ["abi3-py311"] }
-regex = "1.13"
-regex-automata = "0.4"
+regex-automata = { version = "0.4", default-features = false, features = [
+    "std",
+    "syntax",
+    "hybrid",
+    "meta",
+    "nfa-thompson",
+    "nfa-backtrack",
+    "nfa-pikevm",
+    "perf-inline",
+    "perf-literal",
+    "unicode-perl",
+    "unicode-case",
+] }
 fancy-regex = "0.20"
 
 [profile.release]
 lto = "fat"
 codegen-units = 1
+strip = "symbols"
 
 # Used by `uv sync` for the editable install (see [tool.uv] in pyproject.toml):
 # optimized like release, but without fat LTO and with incremental builds, so
