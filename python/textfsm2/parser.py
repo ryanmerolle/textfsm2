@@ -39,6 +39,7 @@ import os as _os
 import re
 import string
 import sys
+import threading
 from collections.abc import Iterable
 from typing import IO, Any, cast
 
@@ -61,6 +62,10 @@ def _ApplyEnvSettings() -> None:
 
 
 _ApplyEnvSettings()
+
+# Serializes lazy Python object-model materialization across concurrent readers
+# without adding an unpicklable lock attribute to TextFSM instances.
+_MATERIALIZE_LOCK = threading.Lock()
 
 
 class Error(Exception):
@@ -755,9 +760,12 @@ class TextFSM:
         # Only called for attributes missing from the instance: builds the Python
         # object model (values, states, ...) of a natively compiled template the
         # first time any part of it is requested.
-        if name in TextFSM._LAZY_ATTRS and self.__dict__.get("_lazy") is not None:
-            self._Materialize()
-            return self.__dict__[name]
+        if name in TextFSM._LAZY_ATTRS:
+            d = self.__dict__
+            if d.get("_lazy") is not None:
+                self._Materialize()
+            if name in d:
+                return d[name]
         raise AttributeError(
             f"'{type(self).__name__}' object has no attribute '{name}'",
         )
@@ -771,81 +779,82 @@ class TextFSM:
 
     def _Materialize(self) -> None:
         """Builds the Python object model from the compiled program."""
-        program = self._lazy
-        m = self._machine
-        if program is None or m is None:
-            return
-        values_desc, states_desc = program.describe()
-        values = [
-            TextFSMValue._FromParts(
-                self,
-                self.MAX_NAME_LEN,
-                self._options_cls,
-                *desc,
-            )
-            for desc in values_desc
-        ]
-        states = {}
-        state_list = []
-        state_lists = []
-        for name, rules in states_desc:
-            rule_list = [TextFSMRule._FromParts(*rule) for rule in rules]
-            states[name] = rule_list
-            state_list.append(name)
-            state_lists.append(rule_list)
+        with _MATERIALIZE_LOCK:
+            program = self._lazy
+            m = self._machine
+            if program is None or m is None:
+                return
+            values_desc, states_desc = program.describe()
+            values = [
+                TextFSMValue._FromParts(
+                    self,
+                    self.MAX_NAME_LEN,
+                    self._options_cls,
+                    *desc,
+                )
+                for desc in values_desc
+            ]
+            states = {}
+            state_list = []
+            state_lists = []
+            for name, rules in states_desc:
+                rule_list = [TextFSMRule._FromParts(*rule) for rule in rules]
+                states[name] = rule_list
+                state_list.append(name)
+                state_lists.append(rule_list)
 
-        # Positions of the option objects that carry runtime state.
-        slots = []
-        for value in values:
-            filldown = listopt = None
-            for i, option in enumerate(value.options):
-                if type(option) is TextFSMOptions.Filldown:
-                    filldown = i
-                elif type(option) is TextFSMOptions.List:
-                    listopt = i
-            slots.append((filldown, listopt))
+            # Positions of the option objects that carry runtime state.
+            slots = []
+            for value in values:
+                filldown = listopt = None
+                for i, option in enumerate(value.options):
+                    if type(option) is TextFSMOptions.Filldown:
+                        filldown = i
+                    elif type(option) is TextFSMOptions.List:
+                        listopt = i
+                slots.append((filldown, listopt))
 
-        d = self.__dict__
-        d.setdefault("values", values)
-        d.setdefault("value_map", {v.name: v.template for v in values})
-        d.setdefault("states", states)
-        d.setdefault("state_list", state_list)
-        values_snap = tuple(
-            (v, v.name, v.regex, tuple(v.options), getattr(v, "compiled_regex", None))
-            for v in values
-        )
-        rules_snap = tuple(
-            (
-                n,
-                l,
-                tuple(
-                    (
-                        r,
-                        r.regex,
-                        r.regex_obj,
-                        r.line_op,
-                        r.record_op,
-                        r.new_state,
-                        r.line_num,
-                    )
-                    for r in l
-                ),
+            values_snap = tuple(
+                (v, v.name, v.regex, tuple(v.options), getattr(v, "compiled_regex", None))
+                for v in values
             )
-            for n, l in zip(state_list, state_lists)
-        )
-        self._native = (
-            values,
-            values_snap,
-            states,
-            rules_snap,
-            state_lists,
-            slots,
-        )
-        _ExportMachineState(m, values, slots)
-        d.setdefault("_cur_state", state_lists[m.state_index])
-        # Clear _lazy only after every lazy attribute is in __dict__, so
-        # concurrent readers under free-threading never see AttributeError.
-        self._lazy = None
+            rules_snap = tuple(
+                (
+                    n,
+                    l,
+                    tuple(
+                        (
+                            r,
+                            r.regex,
+                            r.regex_obj,
+                            r.line_op,
+                            r.record_op,
+                            r.new_state,
+                            r.line_num,
+                        )
+                        for r in l
+                    ),
+                )
+                for n, l in zip(state_list, state_lists)
+            )
+            self._native = (
+                values,
+                values_snap,
+                states,
+                rules_snap,
+                state_lists,
+                slots,
+            )
+            _ExportMachineState(m, values, slots)
+            d = self.__dict__
+            d.setdefault("values", values)
+            d.setdefault("value_map", {v.name: v.template for v in values})
+            d.setdefault("states", states)
+            d.setdefault("state_list", state_list)
+            d.setdefault("_cur_state", state_lists[m.state_index])
+            # Clear _lazy only after _native and every lazy attribute are in
+            # __dict__, so concurrent readers never observe partial state.
+            self._lazy = None
 
     def _NativeStateIndex(self) -> int | None:
         """Index of _cur_state if the object model still matches the program."""
