@@ -65,7 +65,9 @@ _ApplyEnvSettings()
 
 # Serializes lazy Python object-model materialization across concurrent readers
 # without adding an unpicklable lock attribute to TextFSM instances.
-_MATERIALIZE_LOCK = threading.Lock()
+# Reentrant: OnCreateOptions callbacks run under it and may read another
+# (or the same) lazy FSM's attributes, which materializes again.
+_MATERIALIZE_LOCK = threading.RLock()
 
 
 class Error(Exception):
@@ -837,6 +839,10 @@ class TextFSM:
                 )
                 for n, l in zip(state_list, state_lists)
             )
+            if self._lazy is None:
+                # A callback above materialized this FSM re-entrantly; keep
+                # that model rather than replacing it with a second one.
+                return
             self._native = (
                 values,
                 values_snap,

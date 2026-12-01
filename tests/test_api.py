@@ -258,6 +258,44 @@ def test_hook_overrides_on_instance_and_patched_class(monkeypatch):
     assert seen_class == ["two"]
 
 
+@pytest.mark.parametrize("same_fsm", [False, True])
+def test_option_callback_reading_lazy_fsm_does_not_deadlock(monkeypatch, same_fsm):
+    # OnCreateOptions runs while _Materialize holds the module lock; a callback
+    # that reads a lazy FSM (another one, or the one being built) materializes
+    # again on the same thread and must not deadlock.
+    other = fsm("Value B (\\w+)\n\nStart\n  ^${B} -> Record\n")
+    orig = textfsm.TextFSMOptions.List.OnCreateOptions
+    seen: list[list[str]] = []
+    entered = []
+
+    def reading_callback(self):
+        # Read once: re-reading the FSM being built would recurse forever, as
+        # it does without the lock.
+        if not entered:
+            entered.append(True)
+            target = self.value.fsm if same_fsm else other
+            seen.append([v.name for v in target.values])
+        orig(self)
+
+    monkeypatch.setattr(textfsm.TextFSMOptions.List, "OnCreateOptions", reading_callback)
+    t = fsm()
+    result: list[Any] = []
+
+    def materialize_and_parse():
+        _ = t.values
+        # One object model, so parsing stays on the native path.
+        assert t._NativeStateIndex() is not None
+        result.append(t.ParseText(TEXT))
+
+    worker = threading.Thread(target=materialize_and_parse, daemon=True)
+    worker.start()
+    worker.join(timeout=10)
+    assert not worker.is_alive(), "nested materialization deadlocked"
+    assert result == [EXPECTED]
+    assert seen
+    assert [v.name for v in t.values] == ["Interface", "Vrf", "Addr"]
+
+
 def test_materialized_mutations_fall_back_to_python():
     tpl = "Value A (\\w+)\n\nStart\n  ^${A} -> Record\n"
     t1 = fsm(tpl)
