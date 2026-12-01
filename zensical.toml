@@ -43,6 +43,11 @@ accent = "blue"
 toggle.icon = "lucide/moon"
 toggle.name = "Switch to light mode"
 
+[project.plugins.minify]
+minify_html = true
+
+[project.plugins.social]
+
 [project.plugins.llmstxt]
 full_output = "llms-full.txt"
 markdown_description = """
