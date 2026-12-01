@@ -96,18 +96,28 @@ class Row(dict):
                 return self._values[idx]
             raise IndexError(f'No such column "{column}" in row.')
 
+        if type(column) is int:
+            idx = self._index.get(column)
+            if idx is not None:
+                return self._values[idx]
+            try:
+                return self._values[column]
+            except IndexError:
+                raise IndexError(f'No such column "{column}" in row.') from None
+
         if isinstance(column, (list, tuple)):
             return [self[col] for col in column]
 
         try:
             return self._values[self._index[column]]
-        except (KeyError, TypeError, ValueError):
+        except KeyError:
             pass
-
-        try:
-            return self._values[self._keys.index(column)]
-        except ValueError:
-            pass
+        except TypeError:
+            if type(column) is not slice:
+                try:
+                    return self._values[self._keys.index(column)]
+                except ValueError:
+                    pass
 
         # Perhaps we have a range like '1', ':-1' or '1:'.
         try:

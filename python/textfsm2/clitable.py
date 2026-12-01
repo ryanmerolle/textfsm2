@@ -243,7 +243,6 @@ class IndexTable:
         if type(compiled) is texttable.TextTable and all(
             type(k) is str and type(v) is str for k, v in attributes.items()
         ):
-            lock = self.__dict__.setdefault("_fast_lock", threading.Lock())
             table_list = compiled._table
             hdr = table_list[0] if table_list else None
             hdr_rev = hdr._rev if type(hdr) is texttable.Row else None
@@ -256,6 +255,9 @@ class IndexTable:
                 or fi[3] is not hdr
                 or fi[4] != hdr_rev
             ):
+                lock = self.__dict__.get("_fast_lock")
+                if lock is None:
+                    lock = self.__dict__.setdefault("_fast_lock", threading.Lock())
                 with lock:
                     table_list = compiled._table
                     hdr = table_list[0] if table_list else None
@@ -290,6 +292,12 @@ class IndexTable:
                                 idxs.extend(row_idxs)
                         idxs.sort()
                         bucket = [rows[i] for i in idxs]
+                        lock = self.__dict__.get("_fast_lock")
+                        if lock is None:
+                            lock = self.__dict__.setdefault(
+                                "_fast_lock",
+                                threading.Lock(),
+                            )
                         with lock:
                             existing = resolved_cache.get(val)
                             if existing is not None:

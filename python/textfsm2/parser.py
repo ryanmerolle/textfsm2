@@ -1505,18 +1505,19 @@ def _CanFastHeader(fsm: TextFSM) -> bool:
     ) and _HEADER_HOOK_NAMES.isdisjoint(fsm.__dict__)
 
 
-_BUILTIN_VALID_OPTIONS: tuple[tuple[tuple[str, Any], ...], frozenset[str]] | None = None
+_BUILTIN_VALID_OPTIONS: tuple[dict[str, Any], frozenset[str]] | None = None
 
 
 def _BuiltinValidOptions() -> frozenset[str]:
     """TextFSMOptions.ValidOptions(), recomputed if the class changes."""
     global _BUILTIN_VALID_OPTIONS
-    key = tuple(vars(TextFSMOptions).items())
+    current = vars(TextFSMOptions)
     cached = _BUILTIN_VALID_OPTIONS
-    if cached is not None and cached[0] == key:
+    if cached is not None and cached[0] == current:
         return cached[1]
+    snapshot = dict(current)
     valid = frozenset(TextFSMOptions.ValidOptions())
-    _BUILTIN_VALID_OPTIONS = (key, valid)
+    _BUILTIN_VALID_OPTIONS = (snapshot, valid)
     return valid
 
 
