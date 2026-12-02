@@ -1,9 +1,9 @@
 # Contributing
 
-Thanks for helping improve textfsm2. This guide gets you from a fresh
+Thanks for helping improve TextFSM2. This guide gets you from a fresh
 checkout to a passing pull request.
 
-textfsm2 is a drop-in replacement for
+TextFSM2 is a drop-in replacement for
 [google/textfsm](https://github.com/google/textfsm) with a Rust core. Its
 behavior must stay identical to textfsm, so exactness matters more than speed.
 
@@ -86,7 +86,7 @@ change the parser or the Rust core.
 
 ## Keep free-threaded Python working
 
-textfsm2 supports free-threaded Python (3.14t and later), and
+TextFSM2 supports free-threaded Python (3.14t and later), and
 free-threaded must stay as fast as or faster than the standard build. Code
 shared between threads, such as caches and module-level state, must be
 thread-safe. `make test-ft` runs the tests on 3.15t under
@@ -110,7 +110,7 @@ writes the same report that CI posts on every pull request that changes code
 `llvm-tools` rustup component.
 
 `make gate ARGS='--base main'` turns the performance goals into pass/fail
-checks: textfsm2 stays well ahead of textfsm, free-threaded Python is as fast
+checks: TextFSM2 stays well ahead of textfsm, free-threaded Python is as fast
 as standard Python, and the change is no more than 5% slower than its base.
 CI runs the same checks on every pull request's benchmark results, with a 10%
 tolerance on shared runners and the free-threaded vs standard checks reported

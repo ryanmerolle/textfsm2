@@ -1,4 +1,4 @@
-# textfsm2
+# TextFSM2
 
 Drop-in replacement for google/textfsm (`import textfsm2 as textfsm`, plus
 `textfsm2.alias_textfsm()`) with a Rust core (`src/`, built by maturin into
@@ -56,6 +56,10 @@ wall time, CPU time, peak memory, free-threaded vs standard, and coverage.
 
 ## Project layout notes
 
+- Naming, as with google/textfsm's "TextFSM": the project is **TextFSM2** in
+  titles, headings and prose (docs, README, `site_name`); the package, import,
+  CLI and PyPI name is `textfsm2` (in code formatting). Benchmark tables and
+  charts compare packages, so they say `textfsm2` against `textfsm 2.1.1`.
 - `Cargo.toml` declares `rust-version` (the minimum for sdist builds, checked
   by CI's `msrv` job); do not use newer Rust APIs than that.
 - The version lives only in `Cargo.toml`; `pyproject.toml` declares it

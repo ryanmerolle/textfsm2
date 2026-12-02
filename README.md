@@ -1,4 +1,4 @@
-# textfsm2
+# TextFSM2
 
 A drop-in replacement for
 [Google's TextFSM](https://github.com/google/textfsm) with a Rust core: the
@@ -23,7 +23,7 @@ same API and the same output, parsed much faster. It installs as
    slow step in network-automation ETL pipelines.
 2. **Threads and free-threaded Python.** Scale across threads on standard
    Python (the parser releases the GIL) and on free-threaded Python (3.14t
-   and later), where textfsm2 must be as fast as or faster than on
+   and later), where TextFSM2 must be as fast as or faster than on
    standard Python.
 3. **Lean on resources.** Spend less CPU time and memory per parse, so each
    worker in a pipeline handles more devices.

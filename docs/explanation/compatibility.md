@@ -40,7 +40,7 @@ the box:
 
 ## Free-threaded Python
 
-textfsm2 supports free-threaded CPython (3.14t, 3.15t). Releases include
+TextFSM2 supports free-threaded CPython (3.14t, 3.15t). Releases include
 `cp314t` and `cp315t` wheels next to the abi3 wheel, the extension declares
 that it does not need the GIL, and every pull request runs the test suite on
 3.15t under [gilguard](https://github.com/mikeckennedy/gilguard), which fails
