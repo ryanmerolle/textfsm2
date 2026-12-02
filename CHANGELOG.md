@@ -6,9 +6,64 @@ ntc-templates performance.
 
 ## Unreleased
 
+## 0.1.1 - 2026-12-02
+
 - `TextTable.NewRow` and `TextTable.Append` now follow in-place changes to the
   header row's `.header`/`.values` lists, as textfsm does; 0.1.0 could keep
   the old column names, or accept a row of the old width, after such a change.
+
+### Impact
+
+Compared with v0.1.0, measured with release builds in the benchmark gate run recorded in `scripts/bench/results/`. The README and docs numbers come from a separate `scripts/bench/update_docs.py` run, so they can differ slightly.
+
+#### Coverage
+
+| Lines covered | 0.1.0 | 0.1.1 | Change |
+|---|---:|---:|---:|
+| Python (`textfsm2`) | 86.4% | 87.7% | +1.3 pp |
+| Rust (`_core`) | 89.0% | 89.0% | ±0.0 pp |
+
+#### Performance
+
+Release builds parsing all 1,906 test files of ntc-templates 9.4.0 (06fa3338,
+2026-11-19) on Python 3.15.2.
+
+| ntc-templates `parse_output` | 0.1.0 | 0.1.1 | Change | vs `textfsm==2.1.1` |
+|---|---:|---:|---:|---:|
+| cold cache | 737 ms | 689 ms | -6.5% (faster) | 9.3× faster |
+| warm cache | 389 ms | 346 ms | -10.9% (faster) | 18.9× faster |
+| warm cache, 4 threads | 357 ms | 316 ms | -11.6% (faster) | 21.0× faster |
+
+#### Free-threaded Python
+
+The same builds on free-threaded Python 3.15.2. Goal: as fast as or faster than
+standard 3.15 on every workload (✓ within 5%; above 1× is faster).
+
+| ntc-templates `parse_output` | 0.1.0 | 0.1.1 | Change | vs standard 3.15 |
+|---|---:|---:|---:|---:|
+| cold cache | 754 ms | 722 ms | -4.3% (noise) | 0.95× ✓ |
+| warm cache | 409 ms | 378 ms | -7.6% (faster) | 0.92× ✗ |
+| warm cache, 4 threads | 163 ms | 150 ms | -7.8% (faster) | 2.10× ✓ |
+
+#### Resource usage
+
+Peak memory (RSS) of each workload process and CPU time (all threads, user +
+system) per run, on the same builds. Below 1× uses less.
+
+| Peak memory | 0.1.0 | 0.1.1 | Change | vs textfsm | 3.15t vs 3.15 |
+|---|---:|---:|---:|---:|---:|
+| cold cache | 95 MB | 94 MB | -1.1% (noise) | 1.84× textfsm | 1.10× 3.15 |
+| warm cache | 259 MB | 258 MB | -0.1% (noise) | 5.22× textfsm | 1.03× 3.15 |
+| warm cache, 4 threads | 266 MB | 268 MB | +0.6% (noise) | 5.15× textfsm | 1.12× 3.15 |
+
+| CPU time | 0.1.0 | 0.1.1 | Change | vs textfsm | 3.15t vs 3.15 |
+|---|---:|---:|---:|---:|---:|
+| cold cache | 737 ms | 689 ms | -6.5% (faster) | 0.11× textfsm | 1.05× 3.15 |
+| warm cache | 389 ms | 346 ms | -10.9% (faster) | 0.05× textfsm | 1.09× 3.15 |
+| warm cache, 4 threads | 513 ms | 474 ms | -7.6% (faster) | 0.07× textfsm | 0.98× 3.15 |
+
+Best of 5 interleaved rounds on Darwin arm64. Changes under ±5% are usually
+noise.
 
 ## 0.1.0 - 2026-11-30
 
