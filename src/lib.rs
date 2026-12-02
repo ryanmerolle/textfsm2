@@ -191,6 +191,42 @@ fn evict_one(c: &mut Cache, out: &mut Vec<Py<Program>>) -> bool {
     true
 }
 
+fn cache_lookup(
+    py: Python<'_>,
+    hash: u64,
+    max_name_len: usize,
+    refs: &[&str],
+) -> Option<Py<Program>> {
+    // Never call into Python while holding the cache lock.
+    with_cache(|c| {
+        let mut need_compact = false;
+        let found = c.map.get_mut(&hash).and_then(|bucket| {
+            let entry = bucket
+                .iter_mut()
+                .find(|e| key_matches(&e.key, max_name_len, refs))?;
+            c.hits += 1;
+            if c.order.back().is_none_or(|(_, _, g)| *g != entry.stamp) {
+                c.tick += 1;
+                entry.stamp = c.tick;
+                c.order.push_back((hash, entry.key.clone(), c.tick));
+                need_compact = c.order.len() > c.capacity.saturating_mul(4).max(32);
+            }
+            Some(entry.program.clone_ref(py))
+        });
+        if found.is_none() {
+            c.misses += 1;
+        }
+        if need_compact {
+            let map = &c.map;
+            c.order.retain(|(h, k, g)| {
+                map.get(h)
+                    .is_some_and(|b| b.iter().any(|e| e.stamp == *g && e.key == *k))
+            });
+        }
+        found
+    })
+}
+
 /// Compile a template given as the list of lines produced by iterating the
 /// template file. Returns None when the template uses features that only the
 /// reference Python implementation models exactly. Raises `TemplateError` with
@@ -217,35 +253,7 @@ fn compile_template(
     }
 
     let hash = hash_lines(max_name_len, refs.iter().copied());
-    // Never call into Python while holding the cache lock.
-    let hit = with_cache(|c| {
-        let mut need_compact = false;
-        let found = c.map.get_mut(&hash).and_then(|bucket| {
-            let entry = bucket
-                .iter_mut()
-                .find(|e| key_matches(&e.key, max_name_len, &refs))?;
-            c.hits += 1;
-            if c.order.back().is_none_or(|(_, _, g)| *g != entry.stamp) {
-                c.tick += 1;
-                entry.stamp = c.tick;
-                c.order.push_back((hash, entry.key.clone(), c.tick));
-                need_compact = c.order.len() > c.capacity.saturating_mul(4).max(32);
-            }
-            Some(entry.program.clone_ref(py))
-        });
-        if found.is_none() {
-            c.misses += 1;
-        }
-        if need_compact {
-            let map = &c.map;
-            c.order.retain(|(h, k, g)| {
-                map.get(h)
-                    .is_some_and(|b| b.iter().any(|e| e.stamp == *g && e.key == *k))
-            });
-        }
-        found
-    });
-    if let Some(p) = hit {
+    if let Some(p) = cache_lookup(py, hash, max_name_len, &refs) {
         return Ok(Some(p));
     }
 
@@ -260,24 +268,9 @@ fn compile_template_inner(
 ) -> PyResult<Option<Py<Program>>> {
     let hash = hash_lines(max_name_len, lines.iter().map(String::as_str));
     let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
-    let hit = with_cache(|c| {
-        c.map.get_mut(&hash).and_then(|bucket| {
-            let entry = bucket
-                .iter_mut()
-                .find(|e| key_matches(&e.key, max_name_len, &refs))?;
-            c.hits += 1;
-            if c.order.back().is_none_or(|(_, _, g)| *g != entry.stamp) {
-                c.tick += 1;
-                entry.stamp = c.tick;
-                c.order.push_back((hash, entry.key.clone(), c.tick));
-            }
-            Some(entry.program.clone_ref(py))
-        })
-    });
-    if let Some(p) = hit {
+    if let Some(p) = cache_lookup(py, hash, max_name_len, &refs) {
         return Ok(Some(p));
     }
-    with_cache(|c| c.misses += 1);
     compile_template_miss(py, hash, lines, max_name_len)
 }
 
@@ -321,33 +314,38 @@ fn compile_template_miss(
             eof_name: PyString::intern(py, "EOF").unbind(),
         },
     )?;
-    let ret = program.clone_ref(py);
-    let evicted = with_cache(|c| {
+    let (ret, evicted) = with_cache(|c| {
         let mut evicted = Vec::new();
         if c.capacity == 0 {
-            return evicted;
+            return (program, evicted);
         }
-        let already = c
+        if let Some(existing) = c
             .map
             .get(&hash)
-            .is_some_and(|b| b.iter().any(|e| e.key == key));
-        if !already {
-            while c.len >= c.capacity {
-                if !evict_one(c, &mut evicted) {
-                    break;
-                }
-            }
-            c.tick += 1;
-            let stamp = c.tick;
-            c.order.push_back((hash, key.clone(), stamp));
-            c.map.entry(hash).or_default().push(CacheEntry {
-                key,
-                program,
-                stamp,
-            });
-            c.len += 1;
+            .and_then(|b| b.iter().find(|e| e.key == key))
+        {
+            // Another thread compiled the same template concurrently; share
+            // the cached Program and drop our duplicate outside the lock.
+            let cached = existing.program.clone_ref(py);
+            evicted.push(program);
+            return (cached, evicted);
         }
-        evicted
+        while c.len >= c.capacity {
+            if !evict_one(c, &mut evicted) {
+                break;
+            }
+        }
+        let ret = program.clone_ref(py);
+        c.tick += 1;
+        let stamp = c.tick;
+        c.order.push_back((hash, key.clone(), stamp));
+        c.map.entry(hash).or_default().push(CacheEntry {
+            key,
+            program,
+            stamp,
+        });
+        c.len += 1;
+        (ret, evicted)
     });
     drop(evicted); // release Python references outside the lock
     Ok(Some(ret))
@@ -566,6 +564,9 @@ impl<'a, 'py> ToPy<'a, 'py> {
         }
     }
 
+    // Invariant: every `&S` passed to `ToPy` borrows from `out.rows` / `out.old_fills`
+    // or `self.st.vals`, which outlive `ToPy`, so no `Arc<str>` allocation can be
+    // freed and have its address reused while `self.memo` is live.
     fn str(&mut self, s: &S) -> Bound<'py, PyString> {
         let key = Arc::as_ptr(s).cast::<u8>() as usize;
         let py = self.py;
@@ -998,12 +999,12 @@ fn _translate<'py>(py: Python<'py>, pattern: &str) -> PyResult<Option<Bound<'py,
 #[pyfunction]
 fn _rust_matches(pattern: &str, chars: &str) -> PyResult<String> {
     let t = pyre::translate(pattern).map_err(|e| pyo3::exceptions::PyValueError::new_err(e.0))?;
-    let re = regex::Regex::new(&format!(r"\A(?:{})\z", t.pattern))
+    let re = regex_automata::meta::Regex::new(&format!(r"\A(?:{})\z", t.pattern))
         .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?;
     let mut buf = [0u8; 4];
     Ok(chars
         .chars()
-        .filter(|c| re.is_match(c.encode_utf8(&mut buf)))
+        .filter(|c| re.is_match(&*c.encode_utf8(&mut buf)))
         .collect())
 }
 
@@ -1025,7 +1026,3 @@ mod _core {
         Ok(())
     }
 }
-
-// Silence unused warnings for items only used through Python.
-#[allow(dead_code)]
-fn _unused(_: DictItem) {}

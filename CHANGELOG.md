@@ -6,6 +6,10 @@ ntc-templates performance.
 
 ## Unreleased
 
+- `TextTable.NewRow` and `TextTable.Append` now follow in-place changes to the
+  header row's `.header`/`.values` lists, as textfsm does; 0.1.0 could keep
+  the old column names, or accept a row of the old width, after such a change.
+
 ## 0.1.0 - 2026-11-30
 
 Initial release of `textfsm2`:

@@ -78,6 +78,7 @@ class IndexTable:
         self.index: texttable.TextTable | None = None
         self.compiled: texttable.TextTable | None = None
         self._fast_index: Any = None
+        self._fast_lock = threading.Lock()
         if file_path:
             self._index_file = file_path
             self._index_handle = open(self._index_file)
@@ -172,10 +173,13 @@ class IndexTable:
         compiled = self.compiled
         if type(compiled) is not texttable.TextTable:
             return None
+        version = compiled._version
         table_list = compiled._table
         if not table_list or type(table_list[0]) is not texttable.Row:
             return None
-        header_keys = list(table_list[0])
+        hdr = table_list[0]
+        hdr_rev = hdr._rev
+        header_keys = list(hdr)
         if not header_keys:
             return None
         col_index: dict[str, int] = {}
@@ -219,10 +223,14 @@ class IndexTable:
             if len(lit_buckets) >= 2:
                 indexed_cols[ci] = (lit_buckets, wild_rows, {})
 
+        if compiled._version != version or compiled._table is not table_list or hdr._rev != hdr_rev:
+            return None
         return (
-            compiled._version,
+            version,
             table_list,
             len(table_list),
+            hdr,
+            hdr_rev,
             col_index,
             rows,
             indexed_cols,
@@ -239,17 +247,38 @@ class IndexTable:
         if type(compiled) is texttable.TextTable and all(
             type(k) is str and type(v) is str for k, v in attributes.items()
         ):
+            table_list = compiled._table
+            hdr = table_list[0] if table_list else None
+            hdr_rev = hdr._rev if type(hdr) is texttable.Row else None
             fi = self._fast_index
             if (
                 fi is None
                 or fi[0] != compiled._version
-                or fi[1] is not compiled._table
-                or fi[2] != len(compiled._table)
+                or fi[1] is not table_list
+                or fi[2] != len(table_list)
+                or fi[3] is not hdr
+                or fi[4] != hdr_rev
             ):
-                fi = self._BuildFastIndex()
-                self._fast_index = fi
+                lock = self.__dict__.get("_fast_lock")
+                if lock is None:
+                    lock = self.__dict__.setdefault("_fast_lock", threading.Lock())
+                with lock:
+                    table_list = compiled._table
+                    hdr = table_list[0] if table_list else None
+                    hdr_rev = hdr._rev if type(hdr) is texttable.Row else None
+                    fi = self._fast_index
+                    if (
+                        fi is None
+                        or fi[0] != compiled._version
+                        or fi[1] is not table_list
+                        or fi[2] != len(table_list)
+                        or fi[3] is not hdr
+                        or fi[4] != hdr_rev
+                    ):
+                        fi = self._BuildFastIndex()
+                        self._fast_index = fi
             if fi is not None:
-                _, _, _, col_index, rows, indexed_cols = fi
+                _, _, _, _, _, col_index, rows, indexed_cols = fi
                 active = [(col_index[k], v) for k, v in attributes.items() if k in col_index]
                 if not active:
                     return rows[0][0] if rows else 0
@@ -267,9 +296,20 @@ class IndexTable:
                                 idxs.extend(row_idxs)
                         idxs.sort()
                         bucket = [rows[i] for i in idxs]
-                        if len(resolved_cache) > 2048:
-                            resolved_cache.clear()
-                        resolved_cache[val] = bucket
+                        lock = self.__dict__.get("_fast_lock")
+                        if lock is None:
+                            lock = self.__dict__.setdefault(
+                                "_fast_lock",
+                                threading.Lock(),
+                            )
+                        with lock:
+                            existing = resolved_cache.get(val)
+                            if existing is not None:
+                                bucket = existing
+                            else:
+                                if len(resolved_cache) > 2048:
+                                    resolved_cache.clear()
+                                resolved_cache[val] = bucket
                     if len(bucket) < len(candidates):
                         candidates = bucket
                 for row_num, pats in candidates:
@@ -325,7 +365,7 @@ class CliTable(texttable.TextTable):
 
     # Parse each template index only once across all instances.
     # Without this, the regexes are parsed at every call to CliTable().
-    _lock = threading.Lock()
+    _lock = threading.RLock()
     INDEX: ClassVar[dict[str, IndexTable]] = {}
     # Shadows TextTable.index() with the IndexTable (upstream API).
     index: IndexTable  # ty: ignore[incompatible-attribute-override]
@@ -335,6 +375,7 @@ class CliTable(texttable.TextTable):
 
         # pylint: disable=E0213
         def Wrapper(main_obj: "CliTable", *args: Any, **kwargs: Any) -> Any:
+            """Acquire the instance lock around the wrapped method call."""
             main_obj._lock.acquire()  # pylint: disable=W0212
             try:
                 return func(main_obj, *args, **kwargs)  # pylint: disable=E1102
@@ -372,11 +413,12 @@ class CliTable(texttable.TextTable):
 
         self.index_file = index_file or self.index_file
         fullpath = os.path.join(self.template_dir, self.index_file)  # ty: ignore[no-matching-overload]
-        if self.index_file and fullpath not in self.INDEX:
-            self.index = IndexTable(self._PreParse, self._PreCompile, fullpath)
-            self.INDEX[fullpath] = self.index
-        else:
-            self.index = self.INDEX[fullpath]
+        with self._lock:
+            if self.index_file and fullpath not in self.INDEX:
+                self.index = IndexTable(self._PreParse, self._PreCompile, fullpath)
+                self.INDEX[fullpath] = self.index
+            else:
+                self.index = self.INDEX[fullpath]
 
         # Does the IndexTable have the right columns.
         if "Template" not in self.index.index.header:  # pylint: disable=E1103  # ty: ignore[missing-union-attribute]
@@ -419,13 +461,11 @@ class CliTable(texttable.TextTable):
 
         if not templates:
             # Find template in template index.
-            row_idx = self.index.GetRowMatch(attributes)
-            if row_idx:
+            if row_idx := self.index.GetRowMatch(attributes):
                 templates = self.index.index[row_idx]["Template"]  # ty: ignore[not-subscriptable]
-
             else:
                 raise CliTableError(
-                    'No template found for attributes: "%s"' % attributes,
+                    f'No template found for attributes: "{attributes}"',
                 )
 
         template_files = self._TemplateNamesToFiles(templates)
@@ -498,9 +538,7 @@ class CliTable(texttable.TextTable):
 
     def _PreCompile(self, key: str, value: Any) -> Any:
         """Executed against each field of each row before compiling as regexp."""
-        if key == "Template":
-            return None
-        return value
+        return None if key == "Template" else value
 
     def _Completion(self, match: re.Match[str]) -> str:
         r"""Replaces double square brackets with variable length completion.
@@ -555,18 +593,14 @@ class CliTable(texttable.TextTable):
 
         for keyname in key_list:
             if keyname not in self.header:
-                raise KeyError("'%s'" % keyname)
+                raise KeyError(f"'{keyname}'")
 
         self._keys = self._keys.union(set(key_list))
 
     @property
     def superkey(self) -> list[Any]:
         """Returns a set of column names that together constitute the superkey."""
-        sorted_list = []
-        for header in self.header:
-            if header in self._keys:
-                sorted_list.append(header)
-        return sorted_list
+        return [header for header in self.header if header in self._keys]
 
     def KeyValue(self, row: Any = None) -> list[Any]:
         """Returns the super key value for the row."""
@@ -575,10 +609,6 @@ class CliTable(texttable.TextTable):
             row = self[self._iterator] if self._iterator else self.row
         # If no superkey then use row number.
         if not self.superkey:
-            return ["%s" % row.row]
+            return [f"{row.row}"]
 
-        sorted_list = []
-        for header in self.header:
-            if header in self.superkey:
-                sorted_list.append(row[header])
-        return sorted_list
+        return [row[header] for header in self.header if header in self.superkey]

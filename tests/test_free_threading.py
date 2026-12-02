@@ -127,3 +127,28 @@ def test_threads_match_sequential_ntc_templates():
     for part in _run_threads(Parse, 8):
         merged.update(part)
     assert [merged[j] for j in range(len(cases))] == expected
+
+
+def test_concurrent_materialize_keeps_native_path():
+    """Concurrent lazy attribute reads build one model and keep the native path."""
+    attrs = ("values", "states", "state_list", "value_map", "_cur_state")
+    sample = _text(3)
+    expected = textfsm2.TextFSM(io.StringIO(TEMPLATE)).ParseText(sample)
+
+    def ReadAttrs(fsm: textfsm2.TextFSM, idx: int) -> dict[str, object]:
+        offset = idx % len(attrs)
+        rotated = attrs[offset:] + attrs[:offset]
+        return {name: getattr(fsm, name) for name in rotated}
+
+    for _ in range(20):
+        fsm = textfsm2.TextFSM(io.StringIO(TEMPLATE))
+
+        def Read(idx: int, target: textfsm2.TextFSM = fsm) -> dict[str, object]:
+            return ReadAttrs(target, idx)
+
+        results = _run_threads(Read, 8)
+        first = results[0]
+        assert all(got[name] is first[name] for got in results for name in attrs)
+        assert fsm._lazy is None
+        assert fsm._NativeStateIndex() == 0
+        assert fsm.ParseText(sample) == expected

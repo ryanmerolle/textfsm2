@@ -1124,6 +1124,7 @@ mod tests {
             Some((1, vec![("A".into(), 1)]))
         );
         assert_eq!(validate_fast(r"flags={x}\{"), Some((0, vec![])));
+        assert_eq!(validate_fast(r"a{}*"), Some((0, vec![])));
         assert_eq!(validate_fast(r"[]a-]"), Some((0, vec![])));
         for pat in [
             "a**",

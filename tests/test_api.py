@@ -2,6 +2,7 @@
 
 import contextlib
 import copy
+import importlib.util
 import io
 import os
 import pickle
@@ -255,6 +256,44 @@ def test_hook_overrides_on_instance_and_patched_class(monkeypatch):
     monkeypatch.setattr(textfsm.TextFSM, "_CheckRule", cls_check)
     assert t2.ParseText("two\n") == [["two"]]
     assert seen_class == ["two"]
+
+
+@pytest.mark.parametrize("same_fsm", [False, True])
+def test_option_callback_reading_lazy_fsm_does_not_deadlock(monkeypatch, same_fsm):
+    # OnCreateOptions runs while _Materialize holds the module lock; a callback
+    # that reads a lazy FSM (another one, or the one being built) materializes
+    # again on the same thread and must not deadlock.
+    other = fsm("Value B (\\w+)\n\nStart\n  ^${B} -> Record\n")
+    orig = textfsm.TextFSMOptions.List.OnCreateOptions
+    seen: list[list[str]] = []
+    entered = []
+
+    def reading_callback(self):
+        # Read once: re-reading the FSM being built would recurse forever, as
+        # it does without the lock.
+        if not entered:
+            entered.append(True)
+            target = self.value.fsm if same_fsm else other
+            seen.append([v.name for v in target.values])
+        orig(self)
+
+    monkeypatch.setattr(textfsm.TextFSMOptions.List, "OnCreateOptions", reading_callback)
+    t = fsm()
+    result: list[Any] = []
+
+    def materialize_and_parse():
+        _ = t.values
+        # One object model, so parsing stays on the native path.
+        assert t._NativeStateIndex() is not None
+        result.append(t.ParseText(TEXT))
+
+    worker = threading.Thread(target=materialize_and_parse, daemon=True)
+    worker.start()
+    worker.join(timeout=10)
+    assert not worker.is_alive(), "nested materialization deadlocked"
+    assert result == [EXPECTED]
+    assert seen
+    assert [v.name for v in t.values] == ["Interface", "Vrf", "Addr"]
 
 
 def test_materialized_mutations_fall_back_to_python():
@@ -561,3 +600,116 @@ def test_nonword_boundary_matches_cpython(pattern: str) -> None:
     if sys.version_info < (3, 14):
         assert fsm._program is not None
         assert {engine for _, engine in fsm._program.engines()} == {"python"}
+
+
+def test_row_duplicate_and_unhashable_keys():
+    row = texttable.Row()
+    row.header = ["A", "A", "B"]
+    row.values = ["first", "second", "third"]
+    assert row["A"] == "second"
+    assert row.get("A") == "second"
+
+    unhashable = {"k": 1}
+    with pytest.raises(IndexError):
+        _ = row[unhashable]
+    row2 = texttable.Row()
+    with pytest.raises(TypeError):
+        row2.header = [unhashable, "ok"]
+    row3 = texttable.Row()
+    with pytest.raises(TypeError):
+        row3[unhashable] = "val1"
+
+
+def test_inplace_header_mutation_invalidates_caches(tmp_path):
+    tbl = texttable.TextTable()
+    tbl.header = ["A", "B"]
+    tbl.Append(["1", "2"])
+    # Mutate header cell in-place (same length; header row has row.table is None).
+    tbl[0]["A"] = "X"
+    tbl.Append(["3", "4"])
+    assert tbl[2].header == ["X", "B"]
+    assert tbl[2]["X"] == "3"
+
+    # Append a new header column in-place: NewRow and Append enforce the new width.
+    tbl[0]["C"] = "C"
+    assert tbl.NewRow().header == ["X", "B", "C"]
+    with pytest.raises(TypeError):
+        tbl.Append(["5", "6"])
+    tbl.Append(["5", "6", "7"])
+    assert tbl[3]["C"] == "7"
+
+    idx_file = tmp_path / "index"
+    idx_file.write_text("Template, Platform, Command\nt.textfsm, cisco_ios, show version\n")
+    idx = clitable.IndexTable(file_path=str(idx_file))
+    assert idx.GetRowMatch({"Platform": "cisco_ios", "Command": "show version"}) == 1
+    assert idx.compiled is not None
+    # Mutate header in-place: fast index must invalidate and fall back cleanly.
+    idx.compiled[0]["Command"] = "Cmd"
+    assert idx.GetRowMatch({"Platform": "cisco_ios", "Command": "show version"}) == 1
+    assert idx._fast_index is None
+    assert idx.GetRowMatch({"Platform": "cisco_ios", "Command": "nope"}) == 0
+
+
+def test_header_list_mutation_bypassing_row_api():
+    # The header row's .header/.values lists are public; mutating them directly
+    # does not go through Row, so the header cache must check the live values.
+    # Expected results are textfsm's (no cache: NewRow iterates the header row).
+    tbl = texttable.TextTable()
+    tbl.header = ["a", "b"]
+    tbl.Append(["1", "2"])
+    hdr = tbl.header
+    hdr.header.append("c")
+    hdr.values.append("C")
+    assert tbl.NewRow().header == ["a", "b", "C"]
+    with pytest.raises(TypeError, match="Supplied list length != row length"):
+        tbl.Append(["x", "y"])
+    tbl.Append(["x", "y", "z"])
+    assert tbl[2]["C"] == "z"
+
+    hdr.values[0] = "A"  # Same width, renamed in place.
+    assert tbl.NewRow().header == ["A", "b", "C"]
+    tbl.Append(["p", "q", "r"])
+    assert tbl[3]["A"] == "p"
+
+    # A non-str entry equal to the cached name is still a different key.
+    class EqualsA:
+        def __hash__(self):
+            return hash("A")
+
+        def __eq__(self, other):
+            return other is self or other == "A"
+
+    key = EqualsA()
+    hdr.values[0] = key
+    assert tbl.NewRow().header[0] is key
+
+
+def test_rewrite_readme_urls():
+    script = HERE.parent / "scripts" / "rewrite_readme_urls.py"
+    if not script.is_file():
+        pytest.skip("scripts/rewrite_readme_urls.py not present (e.g. sdist)")
+    spec = importlib.util.spec_from_file_location("rewrite_readme_urls", script)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    sample = (
+        "<picture>\n"
+        '  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dark.svg">\n'
+        '  <img src="./docs/assets/light.svg" alt="chart">\n'
+        '  <img src="https://example.com/keep.svg">\n'
+        "</picture>\n"
+        "See [contrib](CONTRIBUTING.md), [rel](./docs/guide.md), "
+        "[web](https://example.com), [mail](mailto:a@b.c), and [sec](#install).\n"
+    )
+    out = mod.rewrite_readme(sample, repo="owner/repo", ref="v1.0.0")
+    raw = "https://raw.githubusercontent.com/owner/repo/v1.0.0"
+    blob = "https://github.com/owner/repo/blob/v1.0.0"
+    assert f'srcset="{raw}/docs/assets/dark.svg"' in out
+    assert f'src="{raw}/docs/assets/light.svg"' in out
+    assert 'src="https://example.com/keep.svg"' in out
+    assert f"[contrib]({blob}/CONTRIBUTING.md)" in out
+    assert f"[rel]({blob}/docs/guide.md)" in out
+    assert "[web](https://example.com)" in out
+    assert "[mail](mailto:a@b.c)" in out
+    assert "[sec](#install)" in out

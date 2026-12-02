@@ -145,6 +145,7 @@ except (ImportError, ModuleNotFoundError):
     import msvcrt
 
     def _MSGetChar() -> str:
+        """Read a single character (or escape sequence) from the Windows console."""
         ch = msvcrt.getch()  # type: ignore
         # Also support arrow key shortcuts (escape + 2 chars)
         if ord(ch) == 27:
@@ -180,12 +181,12 @@ def _AnsiCmd(command_list: list[str]) -> str:
       ValueError: if a member of command_list does not map to a valid SGR value.
     """
     if not isinstance(command_list, list):
-        raise ValueError("Invalid list: %s" % command_list)
+        raise ValueError(f"Invalid list: {command_list}")
     # Checks that entries are valid SGR names.
     # No checking is done for sequences that are correct but 'nonsensical'.
     for sgr in command_list:
         if sgr.lower() not in SGR:
-            raise ValueError("Invalid or unsupported SGR name: %s" % sgr)
+            raise ValueError(f"Invalid or unsupported SGR name: {sgr}")
     # Convert to numerical strings.
     command_str = [str(SGR[x.lower()]) for x in command_list]
     # Wrap values in Ansi escape sequence (CSI prefix & SGR suffix).
@@ -206,8 +207,8 @@ def AnsiText(text: str, command_list: list[str] | None = None, reset: bool = Tru
     """
     command_list = command_list or ["reset"]
     if reset:
-        return "%s%s%s" % (_AnsiCmd(command_list), text, _AnsiCmd(["reset"]))
-    return "%s%s" % (_AnsiCmd(command_list), text)
+        return f"{_AnsiCmd(command_list)}{text}{_AnsiCmd(['reset'])}"
+    return f"{_AnsiCmd(command_list)}{text}"
 
 
 def StripAnsiText(text: str) -> str:
@@ -333,10 +334,7 @@ class Pager:
         self.Reset()
         self.SetLines()
         # Add 0.005 sec delay between lines.
-        if delay:
-            self._delay = 0.005
-        else:
-            self._delay = 0
+        self._delay = 0.005 if delay else 0
 
     def Reset(self) -> None:
         """Reset the pager to the top of the text."""
@@ -394,7 +392,7 @@ class Pager:
         # Bound start and end to be within the text.
         start = max(0, start)
         # If open-ended, trim to be whole of text.
-        end = total_length if not length else min(start + length, total_length)
+        end = min(start + length, total_length) if length else total_length
 
         self._WriteOut(CLEAR_SCREEN)
         for i in range(start, end):
@@ -428,18 +426,16 @@ class Pager:
         if more_text:
             self._text += more_text
 
-        only_quit = False
         # Display a page of output.
         (end, percent, total_length) = self._Display(self.first_line, self._lines)
         # If less than a page to display, then 'quit' is only navigation option.
-        if total_length < self._lines:
-            only_quit = True
+        only_quit = total_length < self._lines
 
         # While there is more text to be displayed.
         while True:
             # If we are not reading streamed data then show % completion.
             # If we are reading streamed data then show the prompt only.
-            wish = self._PromptUser(" (%d%%)" % percent) if not more_text else self._PromptUser()
+            wish = self._PromptUser() if more_text else self._PromptUser(f" ({int(percent)}%)")
 
             if wish == "q":  # Quit.
                 break
@@ -477,6 +473,7 @@ class Pager:
         self.first_line = end
 
     def _Prompt(self, suffix: str = "") -> str:
+        """Format and colorise the pager prompt for the current terminal width."""
         question = PROMPT_QUESTION + suffix
         # Truncate prompt to width of display.
         question = question[: self._cols]
