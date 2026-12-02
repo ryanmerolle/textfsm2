@@ -21,15 +21,15 @@
     <text x="665.0" y="232" text-anchor="middle" font-size="11.5" fill="#94a3b8">7s</text>
     <text x="432.5" y="254" text-anchor="middle" font-size="11.5" fill="#94a3b8">Elapsed time (seconds)</text>
     <text x="186" y="92.0" text-anchor="end" dominant-baseline="central" font-size="13" font-weight="600" fill="#f1f5f9">textfsm2 (warm)</text>
-    <rect x="200" y="78" width="26.5" height="28" rx="5" fill="#60a5fa"/>
-    <text x="236.5" y="92.0" dominant-baseline="central" font-size="12.5" font-weight="600" fill="#bfdbfe">0.40s (16.3× faster)</text>
+    <rect x="200" y="78" width="23.4" height="28" rx="5" fill="#60a5fa"/>
+    <text x="233.4" y="92.0" dominant-baseline="central" font-size="12.5" font-weight="600" fill="#bfdbfe">0.35s (18.6× faster)</text>
     <text x="186" y="140.0" text-anchor="end" dominant-baseline="central" font-size="13" font-weight="600" fill="#f1f5f9">textfsm2 (cold)</text>
-    <rect x="200" y="126" width="51.1" height="28" rx="5" fill="#38bdf8"/>
-    <text x="261.1" y="140.0" dominant-baseline="central" font-size="12.5" font-weight="600" fill="#bae6fd">0.77s (8.4× faster)</text>
+    <rect x="200" y="126" width="45.7" height="28" rx="5" fill="#38bdf8"/>
+    <text x="255.7" y="140.0" dominant-baseline="central" font-size="12.5" font-weight="600" fill="#bae6fd">0.69s (9.4× faster)</text>
     <text x="186" y="188.0" text-anchor="end" dominant-baseline="central" font-size="13" font-weight="400" fill="#cbd5e1">textfsm 2.1.1</text>
-    <rect x="200" y="174" width="431.7" height="28" rx="5" fill="#64748b"/>
-    <text x="641.7" y="188.0" dominant-baseline="central" font-size="12.5" font-weight="500" fill="#cbd5e1">6.50s</text>
+    <rect x="200" y="174" width="436.4" height="28" rx="5" fill="#64748b"/>
+    <text x="646.4" y="188.0" dominant-baseline="central" font-size="12.5" font-weight="500" fill="#cbd5e1">6.57s</text>
     <line x1="16" y1="268" x2="804" y2="268" stroke="#94a3b8" stroke-opacity="0.20" stroke-width="1"/>
-    <text x="16" y="286" font-size="11" fill="#94a3b8">Apple M1 Pro (macOS arm64) · CPython 3.15.2 · release build · Overall geomean: 11.4× faster</text>
+    <text x="16" y="286" font-size="11" fill="#94a3b8">Apple M1 Pro (macOS arm64) · CPython 3.15.2 · release build · Overall geomean: 12.3× faster</text>
   </g>
 </svg>

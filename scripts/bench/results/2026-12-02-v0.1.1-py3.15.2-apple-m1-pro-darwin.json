@@ -1,0 +1,238 @@
+{
+  "label": "v0.1.1",
+  "base_label": "v0.1.0",
+  "machine": "apple-m1-pro-darwin",
+  "date": "2026-12-02",
+  "load_average": 2.337890625,
+  "cpus": 10,
+  "perf": {
+    "python_version": "3.15.2",
+    "ft_python_version": "3.15.2",
+    "machine": "Darwin arm64",
+    "rounds": 5,
+    "ntc_files": 1906,
+    "ntc_templates": {
+      "version": "9.4.0",
+      "commit": "06fa3338",
+      "date": "2026-11-19"
+    },
+    "upstream_spec": "textfsm==2.1.1",
+    "revs": {
+      "head": "75c1431",
+      "base": "7cc7a3b"
+    },
+    "workloads": {
+      "ntc_cold": {
+        "head": 0.6888191250618547,
+        "base": 0.7370115210069343,
+        "head_ft": 0.721801791456528,
+        "base_ft": 0.7543112704297528,
+        "upstream": 6.422099562361836
+      },
+      "ntc_warm": {
+        "head": 0.3462052920367569,
+        "base": 0.38850820856168866,
+        "head_ft": 0.3775752289220691,
+        "base_ft": 0.4087290830211714,
+        "upstream": 6.554500770405866
+      },
+      "ntc_threads": {
+        "head": 0.31576841638889164,
+        "base": 0.35724235442467034,
+        "head_ft": 0.15010918700136244,
+        "base_ft": 0.16281383286695927,
+        "upstream": 6.627526583033614
+      }
+    },
+    "resources": {
+      "ntc_cold": {
+        "head": {
+          "cpu_s": 0.6888025,
+          "peak_rss_bytes": 98861056.0
+        },
+        "base": {
+          "cpu_s": 0.736954,
+          "peak_rss_bytes": 99975168.0
+        },
+        "head_ft": {
+          "cpu_s": 0.7217630000000002,
+          "peak_rss_bytes": 109232128.0
+        },
+        "base_ft": {
+          "cpu_s": 0.7542555,
+          "peak_rss_bytes": 109707264.0
+        },
+        "upstream": {
+          "cpu_s": 6.421739,
+          "peak_rss_bytes": 53739520.0
+        }
+      },
+      "ntc_warm": {
+        "head": {
+          "cpu_s": 0.34618299999999996,
+          "peak_rss_bytes": 270893056.0
+        },
+        "base": {
+          "cpu_s": 0.388501,
+          "peak_rss_bytes": 271073280.0
+        },
+        "head_ft": {
+          "cpu_s": 0.377549,
+          "peak_rss_bytes": 280084480.0
+        },
+        "base_ft": {
+          "cpu_s": 0.40871,
+          "peak_rss_bytes": 280248320.0
+        },
+        "upstream": {
+          "cpu_s": 6.5516190000000005,
+          "peak_rss_bytes": 51904512.0
+        }
+      },
+      "ntc_threads": {
+        "head": {
+          "cpu_s": 0.47417850000000006,
+          "peak_rss_bytes": 281182208.0
+        },
+        "base": {
+          "cpu_s": 0.5134274999999999,
+          "peak_rss_bytes": 279429120.0
+        },
+        "head_ft": {
+          "cpu_s": 0.46243800000000007,
+          "peak_rss_bytes": 316243968.0
+        },
+        "base_ft": {
+          "cpu_s": 0.48993000000000003,
+          "peak_rss_bytes": 314523648.0
+        },
+        "upstream": {
+          "cpu_s": 6.683137500000001,
+          "peak_rss_bytes": 54624256.0
+        }
+      }
+    }
+  },
+  "checks": [
+    {
+      "kind": "upstream",
+      "workload": "ntc_cold",
+      "ratio": 9.323346766518922,
+      "floor": 4.0,
+      "note": "",
+      "advisory": false,
+      "passed": true,
+      "failed": false
+    },
+    {
+      "kind": "free-threaded",
+      "workload": "ntc_cold",
+      "ratio": 0.954305092083358,
+      "floor": 0.9523809523809523,
+      "note": "",
+      "advisory": false,
+      "passed": true,
+      "failed": false
+    },
+    {
+      "kind": "regression",
+      "workload": "ntc_cold",
+      "ratio": 1.069963789029162,
+      "floor": 0.9523809523809523,
+      "note": "standard",
+      "advisory": false,
+      "passed": true,
+      "failed": false
+    },
+    {
+      "kind": "regression",
+      "workload": "ntc_cold",
+      "ratio": 1.0450393437062877,
+      "floor": 0.9523809523809523,
+      "note": "free-threaded",
+      "advisory": false,
+      "passed": true,
+      "failed": false
+    },
+    {
+      "kind": "upstream",
+      "workload": "ntc_warm",
+      "ratio": 18.932410685709478,
+      "floor": 8.0,
+      "note": "",
+      "advisory": false,
+      "passed": true,
+      "failed": false
+    },
+    {
+      "kind": "free-threaded",
+      "workload": "ntc_warm",
+      "ratio": 0.9169173863050563,
+      "floor": 0.78,
+      "note": "",
+      "advisory": false,
+      "passed": true,
+      "failed": false
+    },
+    {
+      "kind": "regression",
+      "workload": "ntc_warm",
+      "ratio": 1.1221902654233271,
+      "floor": 0.9523809523809523,
+      "note": "standard",
+      "advisory": false,
+      "passed": true,
+      "failed": false
+    },
+    {
+      "kind": "regression",
+      "workload": "ntc_warm",
+      "ratio": 1.0825103230104443,
+      "floor": 0.9523809523809523,
+      "note": "free-threaded",
+      "advisory": false,
+      "passed": true,
+      "failed": false
+    },
+    {
+      "kind": "upstream",
+      "workload": "ntc_threads",
+      "ratio": 20.988567060713684,
+      "floor": 8.0,
+      "note": "",
+      "advisory": false,
+      "passed": true,
+      "failed": false
+    },
+    {
+      "kind": "free-threaded",
+      "workload": "ntc_threads",
+      "ratio": 2.1035915435743826,
+      "floor": 0.9523809523809523,
+      "note": "",
+      "advisory": false,
+      "passed": true,
+      "failed": false
+    },
+    {
+      "kind": "regression",
+      "workload": "ntc_threads",
+      "ratio": 1.1313428952460545,
+      "floor": 0.9523809523809523,
+      "note": "standard",
+      "advisory": false,
+      "passed": true,
+      "failed": false
+    },
+    {
+      "kind": "regression",
+      "workload": "ntc_threads",
+      "ratio": 1.0846360314074681,
+      "floor": 0.9523809523809523,
+      "note": "free-threaded",
+      "advisory": false,
+      "passed": true,
+      "failed": false
+    }
+  ]
+}

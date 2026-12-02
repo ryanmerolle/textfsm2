@@ -1,6 +1,6 @@
 [package]
 name = "textfsm2-core"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 # let-chains (`if let ... && let ...`) need 1.88; PyO3 needs 1.85.
 rust-version = "1.88"

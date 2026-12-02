@@ -64,6 +64,7 @@ body:
         `python -c "import importlib.metadata as m; print(m.version('textfsm2'))"`.
       # `make release` (scripts/release.py) adds each new release at the top.
       options:
+        - 0.1.1
         - 0.1.0
         - main (unreleased)
     validations:

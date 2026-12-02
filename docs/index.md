@@ -43,15 +43,15 @@ effect on them.
 <!-- bench-chart:end -->
 
 <!-- bench-summary:start -->
-- **Overall:** 11.4× faster than textfsm 2.1.1 (geometric mean across 7 parsing,
-  threading, and end-to-end workloads; 91.2% less wall time).
-- **Single-threaded parsing:** 7.1–9.8× faster (8.8× geometric mean);
-  **multi-threaded (4 threads):** 30.2× faster.
-- **ntc-templates `parse_output`:** 8.4× faster cold, 16.3× faster warm across
+- **Overall:** 12.3× faster than textfsm 2.1.1 (geometric mean across 7 parsing,
+  threading, and end-to-end workloads; 91.9% less wall time).
+- **Single-threaded parsing:** 7.3–10.2× faster (9.2× geometric mean);
+  **multi-threaded (4 threads):** 33.4× faster.
+- **ntc-templates `parse_output`:** 9.4× faster cold, 18.6× faster warm across
   1,906 test files of ntc-templates 9.4.0 (06fa3338).
-- **Resources:** ntc-templates `parse_output` (cold cache) uses 88% less CPU
-  time than textfsm 2.1.1, with a peak of 98 MB against 51 MB.
-- **Free-threaded Python (3.15t):** `parse_output` across 4 threads runs 2.2×
+- **Resources:** ntc-templates `parse_output` (cold cache) uses 89% less CPU
+  time than textfsm 2.1.1, with a peak of 96 MB against 49 MB.
+- **Free-threaded Python (3.15t):** `parse_output` across 4 threads runs 2.0×
   faster than on standard 3.15; as fast or faster on 7 of 8 workloads.
 <!-- bench-summary:end -->
 
