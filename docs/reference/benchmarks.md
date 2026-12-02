@@ -61,14 +61,14 @@ See the notes below for trading memory against speed.
 
 ## Free-threaded Python
 
-textfsm2 supports free-threaded CPython: the extension never re-enables
+TextFSM2 supports free-threaded CPython: the extension never re-enables
 the GIL, and threads give the same results as a sequential run. On a
 free-threaded build, the Python half of each parse (ntc-templates, `CliTable`,
 the record handling in `parser.py`) runs in parallel too, so multi-threaded
 parsing scales with cores instead of queueing on the GIL.
 
 <!-- bench-ft:start -->
-textfsm2 on free-threaded CPython 3.15.2 (3.15t) against standard CPython
+TextFSM2 on free-threaded CPython 3.15.2 (3.15t) against standard CPython
 3.15.2: same machine, same sources, release builds, ntc-templates 9.4.0
 (06fa3338, 2026-11-19). Goal: as fast as or faster on every workload (✓ within
 5%; above 1× is faster).

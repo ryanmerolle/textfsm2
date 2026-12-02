@@ -1,5 +1,5 @@
 [project]
-site_name = "textfsm2"
+site_name = "TextFSM2"
 site_description = "Drop-in replacement for TextFSM with a Rust core."
 site_url = "https://ryanmerolle.github.io/textfsm2/"
 repo_url = "https://github.com/ryanmerolle/textfsm2"
@@ -51,7 +51,7 @@ minify_html = true
 [project.plugins.llmstxt]
 full_output = "llms-full.txt"
 markdown_description = """
-textfsm2 is a drop-in replacement for google/textfsm: the same API, the same
+TextFSM2 is a drop-in replacement for google/textfsm: the same API, the same
 results and the same exceptions, with a Rust core that parses much faster.
 
 - Install `textfsm2` from PyPI and use `import textfsm2 as textfsm`. It installs
@@ -60,12 +60,12 @@ results and the same exceptions, with a Rust core that parses much faster.
   `textfsm2.alias_textfsm()` once at startup, before anything imports textfsm.
 - It follows textfsm's main branch, except google/textfsm#151, where it keeps
   textfsm 2.1.1's behaviour unless `TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=1`.
-- Template syntax is TextFSM's own: textfsm2 adds no syntax of its own.
+- Template syntax is TextFSM's own: TextFSM2 adds no syntax of its own.
 """
 
 [project.plugins.llmstxt.sections]
 "Getting started" = [
-  { "index.md" = "What textfsm2 is, installation and a first parse" },
+  { "index.md" = "What TextFSM2 is, installation and a first parse" },
   { "tutorials/quickstart.md" = "Write a template, parse router output in Python and check it from the CLI" },
 ]
 "How-to guides" = [
@@ -77,7 +77,7 @@ results and the same exceptions, with a Rust core that parses much faster.
   { "reference/templates.md" = "TextFSM template and CliTable index syntax" },
 ]
 "Optional" = [
-  { "explanation/compatibility.md" = "Where textfsm2 follows textfsm main or 2.1.1, and free-threaded Python support" },
+  { "explanation/compatibility.md" = "Where TextFSM2 follows textfsm main or 2.1.1, and free-threaded Python support" },
   { "explanation/how-it-works.md" = "The Rust core and when it hands work back to Python" },
   { "reference/benchmarks.md" = "Speed, CPU time and memory against textfsm 2.1.1" },
 ]

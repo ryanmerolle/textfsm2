@@ -2,7 +2,8 @@
 name: PR comment
 
 # Posts (or updates) the coverage and performance comment on a pull request
-# once CI has finished.
+# once CI has finished. When CI skipped the measurements (no change to what
+# they measure), it only updates an existing comment, to say so.
 #
 # CI runs with a read-only token, also for pull requests from forks, so it
 # only uploads its measurements as JSON. This workflow runs the trusted copy
@@ -38,7 +39,7 @@ jobs:
           if gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -p 'impact-*' -D "$RUNNER_TEMP/impact"; then
             echo "found=true" >> "$GITHUB_OUTPUT"
           else
-            echo "No impact artifacts (no code changes, or CI was cancelled)."
+            echo "No impact artifacts (CI was cancelled, or ran no jobs for this PR)."
           fi
       - name: Post the comment
         if: steps.download.outputs.found == 'true'
@@ -67,6 +68,12 @@ jobs:
           if [ -f "$dir/impact-perf/perf.json" ]; then
             args+=(--perf "$dir/impact-perf/perf.json")
           fi
+          # CI skipped coverage and perf (impact-skipped): no results to show.
+          skipped=false
+          if [ ${#args[@]} -eq 0 ] && [ -f "$dir/impact-skipped/pr.json" ]; then
+            skipped=true
+            args+=(--skipped)
+          fi
           python3 scripts/impact.py report "${args[@]}" --out "$dir/comment.md"
 
           marker='<!-- textfsm2-impact -->'
@@ -75,6 +82,9 @@ jobs:
             | head -n 1)
           if [ -n "$id" ]; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F "body=@$dir/comment.md" > /dev/null
+          elif [ "$skipped" = true ]; then
+            # Only replace stale numbers; a PR that was never measured gets no comment.
+            echo "Nothing measured and no earlier comment to update."
           else
             gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$pr/comments" -F "body=@$dir/comment.md" > /dev/null
           fi

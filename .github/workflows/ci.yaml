@@ -7,8 +7,11 @@ name: CI
 # on a schedule: main only moves through pull requests, and the release
 # workflow runs the slow conformance suites before publishing.
 #
-# On code changes, `coverage` and `perf` measure the PR against its base and
-# upload the results; .github/workflows/pr-comment.yaml posts them.
+# `code` (anything the tests check) runs the build and test jobs. `perf`, a
+# narrower set (what is built and measured: Rust, the Python package, their
+# build config and lockfiles, and the measuring scripts), runs `coverage` and
+# `perf`, which measure the PR against its base and upload the results;
+# .github/workflows/pr-comment.yaml posts them.
 
 on:
   pull_request:
@@ -33,6 +36,7 @@ jobs:
     outputs:
       code: ${{ steps.diff.outputs.code }}
       docs: ${{ steps.diff.outputs.docs }}
+      perf: ${{ steps.diff.outputs.perf }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,20 +49,27 @@ jobs:
           if [ -z "$BASE" ]; then  # manual run: everything
             echo "code=true" >> "$GITHUB_OUTPUT"
             echo "docs=true" >> "$GITHUB_OUTPUT"
+            echo "perf=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           files=$(git diff --name-only "$BASE"...HEAD)
           echo "$files"
           code=false
           docs=false
+          perf=false
           if grep -qE '^(src/|python/|tests/|scripts/|upstream/|\.cargo/|deny\.toml$|zensical\.toml$|Cargo\.(toml|lock)$|pyproject\.toml$|uv\.lock$|rust-toolchain\.toml$|\.python-version$|reference/|\.gitmodules$|\.github/workflows/(ci|pr-comment)\.yaml$)' <<< "$files"; then
             code=true
+          fi
+          # Not tests/, docs or other scripts: they cannot change what is measured.
+          if grep -qE '^(src/|python/|\.cargo/|Cargo\.(toml|lock)$|pyproject\.toml$|uv\.lock$|rust-toolchain\.toml$|\.python-version$|reference/|\.gitmodules$|scripts/impact\.py$|scripts/bench/(gate|workload)\.py$|\.github/workflows/(ci|pr-comment)\.yaml$)' <<< "$files"; then
+            perf=true
           fi
           if grep -qE '^(docs/|zensical\.toml$|[^/]+\.md$|\.github/workflows/(ci|docs)\.yaml$)' <<< "$files"; then
             docs=true
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "docs=$docs" >> "$GITHUB_OUTPUT"
+          echo "perf=$perf" >> "$GITHUB_OUTPUT"
 
   lint:
     name: lint (prek)
@@ -223,7 +234,7 @@ jobs:
   coverage:
     name: coverage (base vs PR)
     needs: changes
-    if: needs.changes.outputs.code == 'true' && github.event_name == 'pull_request'
+    if: needs.changes.outputs.perf == 'true' && github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -270,7 +281,7 @@ jobs:
   perf:
     name: performance (base vs PR)
     needs: changes
-    if: needs.changes.outputs.code == 'true' && github.event_name == 'pull_request'
+    if: needs.changes.outputs.perf == 'true' && github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -317,6 +328,27 @@ jobs:
           uv run --no-sync python scripts/bench/gate.py --tolerance 10
           --ft-advisory check impact/perf.json
 
+  # Without measured changes, record the PR anyway, so pr-comment.yaml can
+  # replace an earlier run's numbers with a note that nothing was measured.
+  impact-skipped:
+    name: impact (not measured)
+    needs: changes
+    if: needs.changes.outputs.perf != 'true' && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Record the PR
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          mkdir -p impact
+          echo "{\"number\": $PR}" > impact/pr.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: impact-skipped
+          path: impact/
+          retention-days: 7
+
   docs:
     name: docs (zensical --strict)
     needs: changes
@@ -336,7 +368,7 @@ jobs:
   ci-success:
     name: ci-success
     if: always()
-    needs: [changes, lint, msrv, deny, sdist, test, reference, coverage, perf, docs]
+    needs: [changes, lint, msrv, deny, sdist, test, reference, coverage, perf, impact-skipped, docs]
     runs-on: ubuntu-latest
     permissions: {}
     steps:
