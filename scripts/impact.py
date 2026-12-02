@@ -758,7 +758,17 @@ def render_pr_comment(
     head_cov: dict[str, Any] | None,
     base_cov: dict[str, Any] | None,
     perf: dict[str, Any] | None,
+    skipped: bool = False,
 ) -> str:
+    if skipped:
+        # CI skipped coverage and perf (no change to what they measure); this
+        # replaces the numbers an earlier run of the PR may have posted.
+        return (
+            f"{COMMENT_MARKER}\n## Impact\n\n"
+            "Not measured: this PR does not change the Rust core, the Python "
+            "package, their build configuration or lockfiles, or the measuring "
+            "scripts, so coverage and performance stay as on the base branch.\n"
+        )
     base_rev = base_cov.get("rev") if base_cov else None
     head_rev = head_cov.get("rev") if head_cov else None
     footer = (
@@ -815,6 +825,11 @@ def main(argv: list[str] | None = None) -> None:
     r.add_argument("--head-cov", type=Path)
     r.add_argument("--base-cov", type=Path)
     r.add_argument("--perf", type=Path)
+    r.add_argument(
+        "--skipped",
+        action="store_true",
+        help="CI skipped coverage and perf: say so instead of showing results",
+    )
     r.add_argument("--out", type=Path, required=True)
 
     args = ap.parse_args(argv)
@@ -836,6 +851,7 @@ def main(argv: list[str] | None = None) -> None:
             head_cov=_load(args.head_cov),
             base_cov=_load(args.base_cov),
             perf=_load(args.perf),
+            skipped=args.skipped,
         )
         args.out.write_text(text, encoding="utf-8")
         print(text)
