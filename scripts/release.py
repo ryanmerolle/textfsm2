@@ -38,6 +38,7 @@ import argparse
 import re
 import subprocess
 import sys
+import textwrap
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import NoReturn
@@ -165,6 +166,8 @@ def update_changelog(version: str, impact_md: str, base_label: str | None) -> No
         "README and docs numbers come from a separate `scripts/bench/update_docs.py` "
         "run, so they can differ slightly."
     )
+    # One paragraph, wrapped like the rest of CHANGELOG.md (rumdl MD013).
+    compared = textwrap.fill(compared, width=80, break_long_words=False, break_on_hyphens=False)
     section = (
         f"{UNRELEASED}\n\n"
         f"## {version} - {date}\n\n"

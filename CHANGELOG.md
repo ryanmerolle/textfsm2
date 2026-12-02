@@ -11,10 +11,18 @@ ntc-templates performance.
 - `TextTable.NewRow` and `TextTable.Append` now follow in-place changes to the
   header row's `.header`/`.values` lists, as textfsm does; 0.1.0 could keep
   the old column names, or accept a row of the old width, after such a change.
+- Reading a parser's `values`, `states`, `state_list`, `value_map` or
+  `_cur_state` from several threads at once is now safe: every thread gets the
+  same objects. In 0.1.0 a thread could raise `AttributeError` or `KeyError`
+  while another was building them, or build its own copy.
+- Smaller wheels: release builds strip symbols and compile only the
+  `regex-automata` features textfsm2 uses.
 
 ### Impact
 
-Compared with v0.1.0, measured with release builds in the benchmark gate run recorded in `scripts/bench/results/`. The README and docs numbers come from a separate `scripts/bench/update_docs.py` run, so they can differ slightly.
+Compared with v0.1.0, measured with release builds in the benchmark gate run
+recorded in `scripts/bench/results/`. The README and docs numbers come from a
+separate `scripts/bench/update_docs.py` run, so they can differ slightly.
 
 #### Coverage
 
