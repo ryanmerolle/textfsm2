@@ -103,3 +103,11 @@ def test_tolerance_is_configurable() -> None:
     times = {"head": 1.08, "base": 1.0}
     assert not gate.evaluate(perf(ntc_cold=times), tolerance_pct=5)[0].passed
     assert gate.evaluate(perf(ntc_cold=times), tolerance_pct=10)[0].passed
+
+
+def test_pr_comment_when_measurements_were_skipped() -> None:
+    import impact
+
+    text = impact.render_pr_comment(head_cov=None, base_cov=None, perf=None, skipped=True)
+    assert text.startswith(impact.COMMENT_MARKER)
+    assert "Not measured" in text

@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Only the latest release of textfsm2 receives security fixes. Upgrade to
+Only the latest release of TextFSM2 receives security fixes. Upgrade to
 the newest version on [PyPI](https://pypi.org/project/textfsm2/) before
 reporting.
 
@@ -14,7 +14,7 @@ Do not open a public issue, pull request, or discussion.
 
 Include:
 
-- the textfsm2 version, Python version, and platform;
+- the `textfsm2` version, Python version, and platform;
 - a template and input that reproduce the problem, or a description of the
   attack;
 - the impact you expect (crash, hang, memory exhaustion, wrong results).
@@ -25,7 +25,7 @@ credit to you unless you prefer otherwise.
 
 ## Scope
 
-textfsm2 parses templates and text in-process. In scope:
+TextFSM2 parses templates and text in-process. In scope:
 
 - crashes, panics, or memory corruption in the Rust extension
   (`textfsm2._core`), whatever the input;

@@ -663,7 +663,7 @@ def render_ft_table(summary: dict[str, Any]) -> str:
     short = ".".join(ver.split(".")[:2])
     lines = [
         _wrap_prose(
-            f"textfsm2 on free-threaded CPython {ver} ({short}t) against "
+            f"TextFSM2 on free-threaded CPython {ver} ({short}t) against "
             f"standard CPython {ver}: same machine, same sources, release builds, "
             f"{_ntc_label(summary['environment'])}. "
             f"Goal: as fast as or faster on every workload (✓ within "
