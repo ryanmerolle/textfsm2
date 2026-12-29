@@ -316,9 +316,16 @@ input {
   background: var(--tf-surface);
 }
 
-/* Framed window showcase */
-.tf-window {
+/* Framed window showcase. The theme centres a figure and sizes it to its
+   content, so the terminal's longest line would set the hero's width and
+   push the page past a phone's screen: fill the column and scroll instead. */
+.md-typeset .tf-window {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   margin: 0;
+  text-align: left;
 }
 
 .tf-window__frame {
@@ -378,7 +385,8 @@ input {
   height: auto;
 }
 
-.tf-window__terminal {
+/* .md-typeset: the theme's pre colour would otherwise win and grey out the output */
+.md-typeset .tf-window__terminal {
   margin: 0 !important;
   padding: 1.1rem 1.2rem !important;
   overflow-x: auto;
@@ -462,7 +470,8 @@ input {
   list-style: none !important;
 }
 
-.tf-flow li {
+.md-typeset .tf-flow li {
+  margin: 0;
   display: grid;
   grid-template-columns: minmax(9.5rem, 0.65fr) minmax(0, 1fr);
   gap: 1rem;
@@ -480,7 +489,8 @@ input {
   padding-bottom: 0;
 }
 
-.tf-flow code {
+/* Only the step's own command: inline code in its description stays plain */
+.tf-flow li > code {
   display: inline-block;
   width: fit-content;
   padding: 0.32rem 0.55rem;
@@ -576,39 +586,6 @@ input {
   font-size: 0.76rem;
 }
 
-/* Responsive -------------------------------------------------------------- */
-
-@media (max-width: 60em) {
-  .tf-hero,
-  .tf-section,
-  .tf-next {
-    grid-template-columns: 1fr;
-    gap: 1.75rem;
-  }
-
-  .tf-hero h1,
-  .tf-section__intro h2,
-  .tf-next h2 {
-    max-width: none;
-  }
-}
-
-@media (max-width: 40em) {
-  .tf-capability-list {
-    grid-template-columns: 1fr;
-  }
-
-  .tf-capability-list p:nth-child(2) {
-    padding-top: 1rem;
-  }
-
-  .tf-flow li,
-  .md-typeset .tf-next__links a {
-    grid-template-columns: 1fr;
-    gap: 0.35rem;
-  }
-}
-
 /* Benchmark chart and summary on the homepage */
 .tf-bench {
   padding: clamp(2.5rem, 6vw, 4.5rem) 0;
@@ -626,4 +603,123 @@ input {
 .md-typeset .tf-bench ul {
   max-width: 56rem;
   margin-inline: auto;
+}
+
+/* Responsive -------------------------------------------------------------- */
+
+/* A grid item's minimum width is its content's by default, so one long line
+   (the terminal, a command) would widen its column past the screen. */
+.tf-hero > *,
+.tf-section > *,
+.tf-next > *,
+.tf-flow li > *,
+.tf-next__links a > * {
+  min-width: 0;
+}
+
+@media (max-width: 60em) {
+  .tf-hero,
+  .tf-section,
+  .tf-next {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.75rem;
+  }
+
+  .tf-hero h1,
+  .tf-section__intro h2,
+  .tf-next h2 {
+    max-width: none;
+  }
+}
+
+@media (max-width: 40em) {
+  /* The page's view-source and copy buttons float above the section tabs and
+     leave an empty band on a phone; the drawer and footer already link out. */
+  .md-content:has(.tf-home) .md-content__button {
+    display: none;
+  }
+
+  .md-main__inner:has(.tf-home) {
+    margin-top: 0.5rem;
+  }
+
+  .tf-home {
+    margin-top: 0;
+  }
+
+  /* The four section tabs as a 2 x 2 grid rather than a ragged wrap */
+  .tf-home-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+    padding-bottom: 0.25rem;
+  }
+
+  .md-typeset .tf-home-nav a {
+    padding: 0.5rem 0.6rem;
+  }
+
+  .tf-hero {
+    padding-top: 1.25rem;
+  }
+
+  .tf-hero h1 {
+    font-size: 2rem;
+  }
+
+  .tf-install {
+    max-width: none;
+  }
+
+  .tf-copy {
+    min-width: 4.5rem;
+  }
+
+  .tf-window__bar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.6rem;
+  }
+
+  .tf-window__bar strong {
+    overflow: hidden;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .md-typeset .tf-window__terminal {
+    padding: 0.9rem 1rem !important;
+    font-size: 0.64rem;
+  }
+
+  .tf-flow li > code {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .tf-capability-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Keep the benchmark chart's labels readable: swipe it sideways instead
+     of shrinking it to the screen */
+  .tf-bench p:has(> img) {
+    overflow-x: auto;
+  }
+
+  .tf-bench img {
+    width: 36rem;
+    max-width: none;
+  }
+
+  .tf-capability-list p:nth-child(2) {
+    padding-top: 1rem;
+  }
+
+  .md-typeset .tf-flow li,
+  .md-typeset .tf-next__links a {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.35rem;
+  }
 }
