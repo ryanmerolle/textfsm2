@@ -102,7 +102,7 @@ status `1` on mismatch.
 ## Next steps
 
 - Switch existing codebases and `ntc-templates` in
-  [Migrate from textfsm](../guides/migration.md).
+  [Migrate from textfsm](../how-to/migration.md).
 - Look up every Value option and Rule action in
   [Template syntax](../reference/templates.md).
 - Explore the upstream

@@ -14,6 +14,9 @@ if not CONFIG.is_file():  # not in the sdist
 
 def _nav_pages(entries: list[Any]) -> Iterator[str]:
     for entry in entries:
+        if isinstance(entry, str):  # a section's index page (navigation.indexes)
+            yield entry
+            continue
         for value in entry.values():
             if isinstance(value, list):
                 yield from _nav_pages(value)

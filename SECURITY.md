@@ -1,5 +1,6 @@
 # Security policy
 
+<!-- --8<-- [start:body] -->
 ## Supported versions
 
 Only the latest release of TextFSM2 receives security fixes. Upgrade to
@@ -39,3 +40,4 @@ Out of scope:
   [google/textfsm](https://github.com/google/textfsm); report it upstream;
 - slow parsing caused by a template's own regular expressions (templates are
   code: only run templates you trust).
+<!-- --8<-- [end:body] -->
