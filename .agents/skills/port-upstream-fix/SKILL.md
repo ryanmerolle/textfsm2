@@ -98,7 +98,7 @@ grep -rn "Invalid state name" python/textfsm2 src
   `unsafe`, the minimum Rust in Cargo.toml). If the extension's API changes,
   update `python/textfsm2/_core.pyi` (`tests/test_stubs.py` checks it).
 - If textfsm2 keeps the old behaviour by default (step 2), add the opt-in the
-  way #151 did and document it in `docs/guides/configuration.md`.
+  way #151 did and document it in `docs/how-to/configuration.md`.
 
 ## 5. Record it and update the tests
 

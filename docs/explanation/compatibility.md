@@ -26,7 +26,7 @@ results (27 tests on ntc-templates' main branch as of 2026-12-28).
 templates continue to pass unmodified. You can opt in to the new
 behaviour via `SKIP_NONPARTICIPATING_GROUPS` or
 `TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=1` (see
-[Configure cache and compatibility](../guides/configuration.md)). With it
+[Configure cache and compatibility](../how-to/configuration.md)). With it
 enabled, upstream `textfsm`'s own test suite passes unmodified (117 tests
 on Linux; one Windows-only test is skipped there).
 

@@ -1,3 +1,7 @@
+---
+render_macros: true
+---
+
 # API, CLI, and environment reference
 
 Reference for `textfsm2` exports, CLI entrypoints, runtime cache controls,
@@ -40,14 +44,23 @@ textfsm2 [--help] template [input_file [output_file]]
 
 ## Rust cache helpers (`textfsm2._core`)
 
-Internal runtime controls exposed by the Rust extension:
+Runtime controls exposed by the Rust extension. They are internal (textfsm has
+no equivalent), so import them from `textfsm2._core`. This table is built from
+the extension's type stubs on every docs build:
 
-| Function | Signature / behaviour |
-|---|---|
-| `cache_info()` | Return `(hits, misses, size, maxsize)` |
-| `cache_clear()` | Empty the compiled-template cache |
-| `set_cache_size(n)` | Set max cached templates (`0` disables caching) |
-| `set_scratch_pool(n)` | Set warm regex search-buffer sets retained per template |
+{{ core_functions_table() }}
+
+`cache_info()` counts hits and misses since the process started or the last
+`cache_clear()`; `currsize` is the number of templates cached now and
+`maxsize` the limit set by `set_cache_size()` or `TEXTFSM_CACHE_SIZE`.
+
+## Exceptions
+
+The same classes, in the same modules, as textfsm, so `except` clauses written
+for textfsm keep working. This table is built from the source on every docs
+build:
+
+{{ exceptions_table() }}
 
 ## Environment variables
 

@@ -1,5 +1,6 @@
 # Contributing
 
+<!-- --8<-- [start:body] -->
 Thanks for helping improve TextFSM2. This guide gets you from a fresh
 checkout to a passing pull request.
 
@@ -126,16 +127,34 @@ The published numbers, charts, and tables are refreshed at release time
 
 ## Write documentation
 
-Docs live in `docs/` and follow the [Diátaxis](https://diataxis.fr/) layout:
+Docs live in `docs/`, are built with [Zensical](https://zensical.org)
+(`zensical.toml`), and follow the [Diátaxis](https://diataxis.fr/) layout.
+Each section has an `index.md` that introduces its pages:
 
 - `tutorials/` teach by doing.
-- `guides/` solve a specific task.
+- `how-to/` solve a specific task.
 - `reference/` describes the API, CLI, and benchmarks.
 - `explanation/` covers design and trade-offs.
 
+Write each fact once. Pages that say what `README.md`, `CONTRIBUTING.md` or
+`SECURITY.md` already say include that file's marked section with a
+`--8<--` snippet line instead of a copy, so GitHub, PyPI and the site agree.
+Keep the `start`/`end` marker comments when you edit those files, and use
+absolute GitHub or site URLs for links inside a marked section: the site
+cannot resolve repository paths.
+
+Parts of the API reference are built from the code on every docs build by
+the macros in `scripts/docs_macros.py`, on pages whose front matter sets
+`render_macros: true`. Change the docstrings in `python/textfsm2/` rather
+than the generated tables.
+
 Preview the site with `make docs-serve`, and check strict builds with
-`make docs`. Do not edit the content between `<!-- bench-*:start -->` and
+`make docs` (part of `make check`): a broken link, anchor, include or macro
+fails it. Do not edit the content between `<!-- bench-*:start -->` and
 `<!-- bench-*:end -->` markers by hand. `update_docs.py` regenerates it.
+
+`.github/workflows/docs.yaml` publishes the site to GitHub Pages on every
+push to `main`; pull requests that touch the docs build it in CI.
 
 ## Open a pull request
 
@@ -217,3 +236,4 @@ do not exercise.
 
 By contributing, you agree that your work is licensed under the Apache License
 2.0.
+<!-- --8<-- [end:body] -->
