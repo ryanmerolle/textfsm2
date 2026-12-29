@@ -15,12 +15,6 @@ Add `textfsm2` to your project with `uv`:
 uv add textfsm2
 ```
 
-Or with `pip`:
-
-```sh
-pip install textfsm2
-```
-
 ## 2. Create a template and sample input
 
 Save this template as `interfaces.textfsm`. It declares three columns (`Vrf`,

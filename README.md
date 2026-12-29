@@ -78,13 +78,7 @@ every release publishes the same comparison against textfsm in the
 ## Install
 
 ```sh
-uv add textfsm2             # primary (or: uv pip install textfsm2)
-```
-
-Or with `pip`:
-
-```sh
-pip install textfsm2
+uv add textfsm2             # or, outside a uv project: uv pip install textfsm2
 ```
 
 `textfsm2` lives alongside `textfsm` in `site-packages`, so packages like
