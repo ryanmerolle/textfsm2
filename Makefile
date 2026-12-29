@@ -154,13 +154,20 @@ sdist: ## Build the sdist into dist/ and check its contents
 
 ##@ Docs
 
+# Separate env on the standard (GIL) Python: zensical has no 3.15t wheels,
+# and syncing `.venv` with `--group docs` would wipe the editable
+# ntc-templates install.
+DOCS_ENV := .bench/venv-docs
+
 .PHONY: docs
 docs: ## Build the docs site into site/ (strict: a broken link, anchor, include or macro fails it)
-	uv run --group docs zensical build --strict --clean
+	UV_PROJECT_ENVIRONMENT=$(DOCS_ENV) uv sync -q --python $(STD_PYTHON) --only-group docs
+	UV_PROJECT_ENVIRONMENT=$(DOCS_ENV) uv run --no-sync zensical build --strict --clean
 
 .PHONY: docs-serve
 docs-serve: ## Serve the docs site locally with live reload
-	uv run --group docs zensical serve
+	UV_PROJECT_ENVIRONMENT=$(DOCS_ENV) uv sync -q --python $(STD_PYTHON) --only-group docs
+	UV_PROJECT_ENVIRONMENT=$(DOCS_ENV) uv run --no-sync zensical serve
 
 ##@ Benchmarks
 
