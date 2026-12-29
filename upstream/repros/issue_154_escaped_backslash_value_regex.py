@@ -17,7 +17,7 @@ EXPECTED = {
     "2.1.2": "[['boo\\\\']]",
     "main": "[['boo\\\\']]",
     "textfsm2": "[['boo\\\\']]",
-    "textfsm2-opt-in": "[['boo\\\\']]",
+    "textfsm2-opt-out": "[['boo\\\\']]",
 }
 
 TEMPLATE = "Value beer (boo\\\\)\n\nStart\n  ^${beer} -> Record\n"

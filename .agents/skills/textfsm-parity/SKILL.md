@@ -44,7 +44,7 @@ google/textfsm keeps no changelog file and its GitHub releases have little
 text: the commit log between tags is the changelog. Also check whether the
 release now contains changes textfsm2 treats as unreleased (`upstream/`
 lists them): when 2.1.2 shipped #151, the premise "unreleased" behind
-textfsm2's default became false.
+textfsm2's 2.1.1 default became false.
 
 ## 2. Classify every upstream change
 
@@ -139,19 +139,20 @@ deliberate and must not be "fixed" toward upstream:
 - The package is `textfsm2` beside `textfsm`, with `alias_textfsm()`;
   `__version__` is textfsm2's own; extra names such as `_core`,
   `SKIP_NONPARTICIPATING_GROUPS` and `alias_textfsm` are additions.
-- google/textfsm#151: textfsm2 defaults to 2.1.1's behaviour (a
-  non-participating group assigns `None`) because ntc-templates' reference
-  data expects it; `TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=1` opts in.
+- google/textfsm#151: textfsm2 follows 2.1.2 by default and keeps a switch
+  back to 2.1.1's behaviour (`TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=0`), which
+  CI uses for the ntc-templates suite, whose reference data expects 2.1.1.
 - The Rust core, the caches and the fast paths: different code, identical
   results.
 - Benchmarks and the release gate compare against textfsm 2.1.1; moving that
   baseline is a release decision, not part of a parity PR.
 
 When a release undermines the reason for a difference (for example, the
-change it postponed is now released), do not flip it yourself: measure what
-flipping would do (`TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=1` against the
-ntc-templates suite, pinned and on ntc-templates main), update the docs that
-state the old reason, and put the decision to the maintainer in the PR.
+change it postponed is now released), do not flip it on your own: measure
+what flipping would do (the ntc-templates suite in each mode, pinned and on
+ntc-templates main), and ask the maintainer before you change the default.
+When 2.1.2 released #151, the maintainer chose to follow it and keep the
+switch back.
 
 ## 6. Verify
 

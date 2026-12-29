@@ -16,7 +16,7 @@ EXPECTED = {
     "2.1.2": "returns 0 and prints the usage",
     "main": "returns 0 and prints the usage",
     "textfsm2": "returns 0 and prints the usage",
-    "textfsm2-opt-in": "returns 0 and prints the usage",
+    "textfsm2-opt-out": "returns 0 and prints the usage",
 }
 
 

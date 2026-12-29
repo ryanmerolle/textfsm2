@@ -1,6 +1,6 @@
 # Configure cache and compatibility
 
-Tune memory usage, enable textfsm 2.1.2's `google/textfsm#151` behaviour, and run
+Tune memory usage, keep textfsm 2.1.1's `google/textfsm#151` behaviour, and run
 CLI template checks in CI.
 
 ## Size the compiled-template cache
@@ -44,22 +44,24 @@ export TEXTFSM_SCRATCH_POOL=0
 Negative values for `TEXTFSM_CACHE_SIZE` or `TEXTFSM_SCRATCH_POOL` raise
 `ValueError` when importing `textfsm2`.
 
-## Opt in to `google/textfsm#151` behaviour
+## Keep textfsm 2.1.1's `google/textfsm#151` behaviour
 
-`textfsm2` defaults to **textfsm 2.1.1** behaviour for non-participating
-alternation groups (see [Compatibility](../explanation/compatibility.md)). Opt
-in to textfsm 2.1.2's behaviour per class/instance or process-wide:
+`textfsm2` follows **textfsm 2.1.2** for non-participating alternation groups:
+a `Value` whose group did not take part in the match keeps its value (see
+[Compatibility](../explanation/compatibility.md)). To get textfsm 2.1.1's
+results instead, where that `Value` becomes `None`, switch it off per
+class/instance or process-wide:
 
 ```python
 import textfsm2
 
-textfsm2.TextFSM.SKIP_NONPARTICIPATING_GROUPS = True  # class, subclass, or instance
+textfsm2.TextFSM.SKIP_NONPARTICIPATING_GROUPS = False  # class, subclass, or instance
 ```
 
 Or set the environment variable before starting Python:
 
 ```sh
-export TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=1
+export TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=0
 ```
 
 ## Validate templates in CI from the CLI

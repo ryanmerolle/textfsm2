@@ -678,16 +678,16 @@ class TextFSM:
     _DEFAULT_OPTIONS = TextFSMOptions
 
     # When a rule matches through an alternation branch that does not contain a
-    # Value's named group, TextFSM 2.1.1 (which ntc-templates' reference data
-    # and its users rely on) assigns None to that Value. TextFSM 2.1.2
-    # (google/textfsm#151) leaves the Value unchanged instead. False (the
-    # default) keeps the 2.1.1 behaviour; set this to True,
-    # on the class, a subclass or an instance, or set the environment variable
-    # TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=1, to opt in to the new behaviour.
+    # Value's named group, TextFSM 2.1.2 (google/textfsm#151) leaves the Value
+    # unchanged; TextFSM 2.1.1 assigned None to it, and ntc-templates'
+    # reference data still expects that. True (the default) follows 2.1.2; set
+    # this to False, on the class, a subclass or an instance, or set the
+    # environment variable TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=0, to get
+    # 2.1.1's results. Unset or empty means the default.
     SKIP_NONPARTICIPATING_GROUPS = _os.environ.get(
         "TEXTFSM_SKIP_NONPARTICIPATING_GROUPS",
         "",
-    ).lower() not in ("", "0", "false", "no", "off")
+    ).lower() not in ("0", "false", "no", "off")
 
     # Attributes built on first access when the template was compiled natively.
     _LAZY_ATTRS = frozenset(

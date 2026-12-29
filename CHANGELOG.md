@@ -9,6 +9,13 @@ ntc-templates performance.
 Parity with textfsm 2.1.2, the latest release, and the fixes on textfsm's
 main branch since then:
 
+- **Behaviour change:** textfsm2 now follows textfsm 2.1.2 for
+  non-participating alternation groups (google/textfsm#151): a `Value` whose
+  group did not take part in a match keeps its value instead of becoming
+  `None` (a literal `None` in a `List`, a cleared `Filldown`). This changes
+  the results of 28 ntc-templates 9.4.0 tests, whose reference data expects
+  textfsm 2.1.1. Set `TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=0`, or
+  `TextFSM.SKIP_NONPARTICIPATING_GROUPS = False`, to keep 2.1.1's results.
 - A `Value` regex may end in an escaped backslash, such as
   `Value beer (boo\\)`; only an odd number of backslashes before the closing
   parenthesis escapes it (google/textfsm#154, textfsm 2.1.2).
@@ -24,10 +31,6 @@ main branch since then:
   (google/textfsm#162), reads keys as `str` on Windows (google/textfsm#163),
   and no longer closes `sys.stdin` when no `/dev/tty` is available
   (google/textfsm#180).
-- google/textfsm#151 (non-participating alternation groups) is now released
-  in textfsm 2.1.2, but textfsm2 still defaults to textfsm 2.1.1's behaviour,
-  because ntc-templates' reference data expects it; nothing changes for
-  existing users, and `TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=1` still opts in.
 
 ## 0.1.1 - 2026-12-02
 

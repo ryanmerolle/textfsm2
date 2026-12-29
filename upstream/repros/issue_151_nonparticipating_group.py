@@ -5,10 +5,10 @@ When a rule matches through an alternation branch without the Value's group
 and Filldown memory is wiped. textfsm 2.1.2 (and main) leave the Value
 unchanged.
 
-The fix was released in textfsm 2.1.2 but breaks 28 tests of ntc-templates
-9.4.0, whose reference data still expects 2.1.1's results, so textfsm2 keeps
-the 2.1.1 behaviour by default; TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=1 (or
-TextFSM.SKIP_NONPARTICIPATING_GROUPS) opts in to 2.1.2's
+The fix was released in textfsm 2.1.2, and textfsm2 follows it by default.
+ntc-templates' reference data still expects 2.1.1's results (28 tests of
+ntc-templates 9.4.0), so TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=0 (or
+TextFSM.SKIP_NONPARTICIPATING_GROUPS = False) keeps 2.1.1's behaviour
 (docs/explanation/compatibility.md).
 """
 
@@ -21,8 +21,8 @@ EXPECTED = {
     "2.1.1": "[[['one', None], '']]",
     "2.1.2": "[[['one'], '']]",
     "main": "[[['one'], '']]",
-    "textfsm2": "[[['one', None], '']]",
-    "textfsm2-opt-in": "[[['one'], '']]",
+    "textfsm2": "[[['one'], '']]",
+    "textfsm2-opt-out": "[[['one', None], '']]",
 }
 
 # From upstream's testAlternationWithoutValueGroup.

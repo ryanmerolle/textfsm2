@@ -8,7 +8,14 @@ state left behind.
 
 Usage:
   python tests/differential.py --ref PATH/TO/parser.py --templates DIR \
-      --inputs DIR [--skip-nonparticipating] [--cross N] [--seed S] [--jobs N]
+      --inputs DIR [--skip-nonparticipating | --keep-nonparticipating]
+      [--cross N] [--seed S] [--jobs N]
+
+google/textfsm#151: textfsm2 follows textfsm 2.1.2 by default (a Value whose
+group did not take part in the match is left unchanged).
+--skip-nonparticipating sets that explicitly; --keep-nonparticipating
+gives textfsm 2.1.1's behaviour (None is assigned), for comparing against
+2.1.1.
 
 Templates are checked independently, each with its own random inputs seeded
 from --seed and the template's name, so --jobs N (worker processes; 0 = one
@@ -188,7 +195,9 @@ def _setup(args):
         ref=load_reference(args.ref),
         raws=raws,
         raw_text=raw_text,
-        skip=True if args.skip_nonparticipating else None,
+        skip=(
+            True if args.skip_nonparticipating else False if args.keep_nonparticipating else None
+        ),
     )
 
 
@@ -270,7 +279,9 @@ def main(argv=None):
     ap.add_argument("--ref", required=True)
     ap.add_argument("--templates", required=True)
     ap.add_argument("--inputs", required=True)
-    ap.add_argument("--skip-nonparticipating", action="store_true")
+    behaviour = ap.add_mutually_exclusive_group()
+    behaviour.add_argument("--skip-nonparticipating", action="store_true")
+    behaviour.add_argument("--keep-nonparticipating", action="store_true")
     ap.add_argument("--cross", type=int, default=3)
     ap.add_argument("--fuzz", type=int, default=2)
     ap.add_argument("--seed", type=int, default=0)

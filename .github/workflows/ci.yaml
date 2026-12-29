@@ -192,9 +192,9 @@ jobs:
           else
             uv run --no-sync pytest -q
           fi
-      - name: textfsm suite with google/textfsm#151 behaviour
+      - name: textfsm suite with textfsm 2.1.1's google/textfsm#151 behaviour
         env:
-          TEXTFSM_SKIP_NONPARTICIPATING_GROUPS: "1"
+          TEXTFSM_SKIP_NONPARTICIPATING_GROUPS: "0"
         run: uv run --no-sync pytest -q tests/upstream_textfsm
 
   reference:
@@ -217,7 +217,12 @@ jobs:
         run: |
           uv sync --no-default-groups --group test --group reference
           uv pip install --no-deps -e ./reference/ntc-templates
+      # ntc-templates' reference data expects textfsm 2.1.1's google/textfsm#151
+      # behaviour; the differential test below checks the default against
+      # textfsm main (and so 2.1.2) on the same templates.
       - name: ntc-templates suite
+        env:
+          TEXTFSM_SKIP_NONPARTICIPATING_GROUPS: "0"
         run: >
           cd reference/ntc-templates && ../../.venv/bin/python -c
           "import textfsm2, pytest, sys; textfsm2.alias_textfsm(); sys.exit(pytest.main(sys.argv[1:]))"

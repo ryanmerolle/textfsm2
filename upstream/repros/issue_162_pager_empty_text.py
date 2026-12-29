@@ -18,7 +18,7 @@ EXPECTED = {
     "2.1.2": "ZeroDivisionError",
     "main": "(0, 100.0, 0)",
     "textfsm2": "(0, 100.0, 0)",
-    "textfsm2-opt-in": "(0, 100.0, 0)",
+    "textfsm2-opt-out": "(0, 100.0, 0)",
 }
 
 

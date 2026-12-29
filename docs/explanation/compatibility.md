@@ -1,9 +1,9 @@
 # Compatibility
 
 `textfsm2` matches [google/textfsm](https://github.com/google/textfsm)'s
-latest release, 2.1.2, and the bug fixes on its main branch, with two
-intentional design choices: how the package is named and how
-non-participating capture groups behave by default.
+latest release, 2.1.2, and the bug fixes on its main branch. Its one
+intentional design difference is how the package is named; it also keeps a
+switch back to textfsm 2.1.1's handling of non-participating capture groups.
 
 ## Package layout (`httpx2` model)
 
@@ -22,13 +22,17 @@ an alternation branch that did not match. It changes the results of 28
 `ntc-templates` 9.4.0 tests, whose reference data still expects 2.1.1's
 results (27 tests on ntc-templates' main branch as of 2026-12-28).
 
-`textfsm2` keeps the **textfsm 2.1.1** behaviour by default so existing
-templates continue to pass unmodified. You can opt in to the new
-behaviour via `SKIP_NONPARTICIPATING_GROUPS` or
-`TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=1` (see
-[Configure cache and compatibility](../how-to/configuration.md)). With it
-enabled, upstream `textfsm`'s own test suite passes unmodified (117 tests
-on Linux; one Windows-only test is skipped there).
+`textfsm2` follows **textfsm 2.1.2** by default, so upstream `textfsm`'s own
+test suite passes unmodified (117 tests on Linux; one Windows-only test is
+skipped there). Up to version 0.1.1, `textfsm2` defaulted to 2.1.1's
+behaviour, because the change was not yet released.
+
+If your templates or stored results depend on 2.1.1's `None` (as
+`ntc-templates`' reference data does), keep that behaviour with
+`SKIP_NONPARTICIPATING_GROUPS = False` or
+`TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=0` (see
+[Configure cache and compatibility](../how-to/configuration.md)). textfsm2's
+own CI runs the `ntc-templates` suite that way.
 
 ## Post-2.1.1 fixes included
 

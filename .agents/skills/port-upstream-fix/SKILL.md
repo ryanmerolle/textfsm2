@@ -56,17 +56,18 @@ handle each one on its own.
 
 ## 2. Decide whether textfsm2 follows it
 
-textfsm2 follows textfsm's main branch, with one exception so far:
-google/textfsm#151, released in textfsm 2.1.2 but still breaking
-ntc-templates tests (its reference data expects 2.1.1's results), so
-textfsm2 keeps textfsm 2.1.1's behaviour by default with an opt-in
-(`TEXTFSM_SKIP_NONPARTICIPATING_GROUPS`). Use the same test for a new change:
+textfsm2 follows textfsm's main branch. One change so far,
+google/textfsm#151, changes results that ntc-templates' reference data
+relies on: textfsm2 defaulted to 2.1.1's behaviour while it was unreleased,
+then followed it once textfsm 2.1.2 shipped it, keeping a switch back
+(`TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=0`). Use the same test for a new
+change:
 
 - A plain bug fix that cannot change correct results: follow it.
-- A change to results that published templates rely on, released or not:
-  check with `make reference` after porting. If the ntc-templates suite
-  breaks, stop and ask the maintainer: default to the earlier behaviour plus
-  an opt-in, as for #151, or follow upstream.
+- A change to results that published templates rely on: check with
+  `make reference` after porting. If the ntc-templates suite breaks, stop
+  and ask the maintainer whether to follow upstream (with a switch back, as
+  for #151) or keep the earlier behaviour by default for now.
 
 Write the decision down; it goes into `upstream/` in step 5.
 
@@ -97,14 +98,16 @@ grep -rn "Invalid state name" python/textfsm2 src
 - Rust: follow AGENTS.md (no `unwrap`/`expect` in production code, no
   `unsafe`, the minimum Rust in Cargo.toml). If the extension's API changes,
   update `python/textfsm2/_core.pyi` (`tests/test_stubs.py` checks it).
-- If textfsm2 keeps the old behaviour by default (step 2), add the opt-in the
-  way #151 did and document it in `docs/how-to/configuration.md`.
+- If step 2 calls for a switch between the old and new behaviour, add it the
+  way #151 did (`SKIP_NONPARTICIPATING_GROUPS` and its environment variable)
+  and document it in `docs/how-to/configuration.md`.
 
 ## 5. Record it and update the tests
 
 - **Repro**: add `upstream/repros/issue_<number>_<slug>.py` with `ISSUE`,
-  `TITLE`, `EXPECTED` (an outcome for each of `2.1.1`, `main`, `textfsm2`,
-  `textfsm2-opt-in`) and `observe(textfsm)`; copy an existing repro. Add its
+  `TITLE`, `EXPECTED` (an outcome for each implementation in `IMPLS` in
+  `upstream/run.py`: each release, `main`, `textfsm2`, `textfsm2-opt-out`)
+  and `observe(textfsm)`; copy an existing repro. Add its
   row to the table in `upstream/README.md`.
 
 - **Submodule pin**: the repros and the reference suites must see the
@@ -122,8 +125,9 @@ grep -rn "Invalid state name" python/textfsm2 src
 - **Vendored upstream tests**: if upstream changed `tests/` or `testdata/`,
   copy them verbatim into `tests/upstream_textfsm/` (never edit the copies)
   and update the `Source: ... at <sha>` line in its `conftest.py`. A new test
-  that textfsm2 deliberately does not follow by default goes in the
-  `ISSUE_151_TESTS`-style lists there and in the Makefile's `reference` target.
+  that textfsm2's switch-back mode (or a behaviour it does not follow by
+  default) contradicts goes in the `ISSUE_151_TESTS`-style lists there and in
+  the Makefile's `reference` target.
 
 - **Differential test**: if textfsm 2.1.1 and main now differ and textfsm2
   follows main, teach `known_divergence()` in `tests/differential.py` to
@@ -151,7 +155,7 @@ Against the released 2.1.1 as well (the release workflow runs this):
 
 ```sh
 .venv/bin/python -P tests/differential.py --ref .bench/upstream/v2.1.1/textfsm/parser.py \
-  --allow-known --templates reference/ntc-templates/ntc_templates/templates \
+  --keep-nonparticipating --allow-known --templates reference/ntc-templates/ntc_templates/templates \
   --inputs reference/ntc-templates/tests --jobs 0
 ```
 

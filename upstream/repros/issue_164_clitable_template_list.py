@@ -18,7 +18,7 @@ EXPECTED = {
     "2.1.2": "AttributeError",
     "main": "'Col1, Col2\\na, b\\n'",
     "textfsm2": "'Col1, Col2\\na, b\\n'",
-    "textfsm2-opt-in": "'Col1, Col2\\na, b\\n'",
+    "textfsm2-opt-out": "'Col1, Col2\\na, b\\n'",
 }
 
 INDEX = "Template, Command\ntemplateA, sh[[ow]] ver[[sion]]\n"

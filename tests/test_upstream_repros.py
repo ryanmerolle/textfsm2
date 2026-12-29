@@ -1,7 +1,7 @@
 """The upstream repros (upstream/) give the outcomes they declare.
 
 Each repro runs in a fresh interpreter against textfsm2 (default and with
-the #151 opt-in) and, when the textfsm submodule is checked out, against
+the #151 opt-out) and, when the textfsm submodule is checked out, against
 textfsm main and 2.1.1, so the table in upstream/README.md stays true.
 """
 

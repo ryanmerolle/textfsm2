@@ -8,7 +8,8 @@ Implementations (columns):
 - `2.1.2`: textfsm 2.1.2, the latest release, from the v2.1.2 tag;
 - `main`: textfsm's main branch, the submodule checkout (`make refs`);
 - `textfsm2`: this package, default settings;
-- `textfsm2-opt-in`: this package with TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=1.
+- `textfsm2-opt-out`: this package with TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=0
+  (textfsm 2.1.1's behaviour for google/textfsm#151).
 
 Each repro in `repros/` declares the outcome it expects from each
 implementation (`EXPECTED`); a different outcome fails the run (exit 1).
@@ -31,7 +32,7 @@ SUBMODULE = ROOT / "reference" / "textfsm"
 EXTRACT = ROOT / ".bench" / "upstream"
 # Released versions checked, oldest first: implementation name -> git tag.
 RELEASES = {"2.1.1": "v2.1.1", "2.1.2": "v2.1.2"}
-IMPLS = (*RELEASES, "main", "textfsm2", "textfsm2-opt-in")
+IMPLS = (*RELEASES, "main", "textfsm2", "textfsm2-opt-out")
 
 
 def repros() -> list[Path]:
@@ -86,9 +87,9 @@ def available() -> dict[str, tuple[list[str], dict[str, str]]]:
     if (SUBMODULE / "textfsm" / "parser.py").is_file():
         impls["main"] = ([], {**base, "PYTHONPATH": str(SUBMODULE)})
     impls["textfsm2"] = (["--textfsm2"], base)
-    impls["textfsm2-opt-in"] = (
+    impls["textfsm2-opt-out"] = (
         ["--textfsm2"],
-        {**base, "TEXTFSM_SKIP_NONPARTICIPATING_GROUPS": "1"},
+        {**base, "TEXTFSM_SKIP_NONPARTICIPATING_GROUPS": "0"},
     )
     return impls
 

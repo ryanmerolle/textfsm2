@@ -15,7 +15,7 @@ EXPECTED = {
     "2.1.2": "ok",
     "main": "ok",
     "textfsm2": "ok",
-    "textfsm2-opt-in": "ok",
+    "textfsm2-opt-out": "ok",
 }
 
 

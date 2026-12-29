@@ -17,7 +17,7 @@ EXPECTED = {
     "2.1.2": "TextFSMTemplateError",
     "main": "TextFSMTemplateError",
     "textfsm2": "TextFSMTemplateError",
-    "textfsm2-opt-in": "TextFSMTemplateError",
+    "textfsm2-opt-out": "TextFSMTemplateError",
 }
 
 TEMPLATE = "Value beer\\ol1 (\\S+)\n\nStart\n  ^${beer\\ol1}\n"

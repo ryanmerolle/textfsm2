@@ -3,10 +3,9 @@
 Source: https://github.com/google/textfsm at 9515ad0 (tests/ and testdata/).
 
 Two tests cover google/textfsm#151, a behaviour change released in textfsm
-2.1.2 that textfsm 2.1.1 and ntc-templates' reference data contradict.
-textfsm2 defaults to the 2.1.1 behaviour, so in the default mode those
-two tests are expected to fail (strict xfail: they must fail). With
-TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=1 the whole suite passes unmodified.
+2.1.2. textfsm2 follows it by default, so the whole suite passes unmodified.
+With TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=0 (textfsm 2.1.1's behaviour) those
+two tests are expected to fail (strict xfail: they must fail).
 """
 
 import os
@@ -49,6 +48,6 @@ def pytest_collection_modifyitems(config, items):
     if str(item.path).startswith(HERE) and item.name in ISSUE_151_TESTS:
       item.add_marker(pytest.mark.xfail(
           strict=True,
-          reason='google/textfsm#151 (textfsm 2.1.2) breaks ntc-templates; '
-          'textfsm2 defaults to textfsm 2.1.1 behaviour '
-          '(TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=1 opts in)'))
+          reason='TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=0 selects textfsm '
+          "2.1.1's behaviour, which google/textfsm#151 (textfsm 2.1.2) "
+          'changed'))

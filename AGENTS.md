@@ -86,10 +86,11 @@ wall time, CPU time, peak memory, free-threaded vs standard, and coverage.
 
 ## Invariants
 
-- Behaviour must stay identical to textfsm (main branch, except #151, which
-  defaults to 2.1.1). Anything the Rust core cannot reproduce exactly falls
-  back to CPython `re` or the Python code paths kept in `parser.py`. Never
-  trade exactness for speed.
+- Behaviour must stay identical to textfsm (main branch, which includes the
+  2.1.2 release; `TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=0` keeps 2.1.1's #151
+  behaviour, which ntc-templates' reference data expects). Anything the Rust
+  core cannot reproduce exactly falls back to CPython `re` or the Python code
+  paths kept in `parser.py`. Never trade exactness for speed.
 - Prove changes with the reference suites (README, "Reference suites") and
   `tests/differential.py`, not only the project tests.
 - `tests/upstream_textfsm/` is google/textfsm's test suite, vendored verbatim
