@@ -767,7 +767,8 @@ def render_pr_comment(
             f"{COMMENT_MARKER}\n## Impact\n\n"
             "Not measured: this PR does not change the Rust core, the Python "
             "package, their build configuration or lockfiles, or the measuring "
-            "scripts, so coverage and performance stay as on the base branch.\n"
+            "scripts, so CI did not compare coverage or performance with the "
+            "base branch.\n"
         )
     base_rev = base_cov.get("rev") if base_cov else None
     head_rev = head_cov.get("rev") if head_cov else None
