@@ -18,9 +18,11 @@
 """Unittest for terminal module."""
 
 import contextlib
+import importlib
 import io
 import sys
 import unittest
+from unittest import mock
 
 from textfsm import terminal
 
@@ -241,6 +243,20 @@ class PagerTest(unittest.TestCase):
     self.assertEqual(self._output.Show().splitlines()[:-self._prompt_lines],
                      buffer.splitlines())
 
+  @unittest.skipUnless(sys.platform == 'win32', 'msvcrt is Windows only')
+  def testWindowsGetCharReturnsStr(self):
+    import msvcrt  # pylint: disable=g-import-not-at-top
+    with mock.patch.object(msvcrt, 'getwch', return_value='q', create=True), \
+        mock.patch.object(msvcrt, 'getch', return_value=b'q', create=True):
+      self.assertEqual(self._getchar_orig(), 'q')
+  
+  def testEmptyText(self):
+    self.p = terminal.Pager('')
+    self.assertEqual(self.p._Display(0, 2), (0, 100.0, 0))
+    self.p.Page()
+    self.assertEqual(terminal.StripAnsiText(
+        self._output.Show().splitlines()[-self._prompt_lines]),
+                     terminal.PROMPT_QUESTION + ' (100%)')
 
 
 class UnitTestMain(unittest.TestCase):
@@ -251,6 +267,48 @@ class UnitTestMain(unittest.TestCase):
       self.assertEqual(0, terminal.main(['terminal', '--help']))
     self.assertIn('terminal [--help] [--size] [--nodelay] [input_file]',
                   out.getvalue())
+
+
+class PosixGetCharTest(unittest.TestCase):
+
+  def _mock_posix_terminal(self):
+    fake_termios = mock.MagicMock(TCSADRAIN=1)
+    fake_tty = mock.MagicMock()
+    had_termios = hasattr(terminal, 'termios')
+    had_tty = hasattr(terminal, 'tty')
+
+    def _restore_terminal():
+      if not had_termios and hasattr(terminal, 'termios'):
+        delattr(terminal, 'termios')
+      if not had_tty and hasattr(terminal, 'tty'):
+        delattr(terminal, 'tty')
+      importlib.reload(terminal)
+
+    self.addCleanup(_restore_terminal)
+    return {'termios': fake_termios, 'tty': fake_tty}
+
+  def testPosixGetCharDoesNotCloseStdinFallback(self):
+    fake_stdin = mock.MagicMock()
+    fake_stdin.fileno.return_value = 0
+    fake_stdin.read.return_value = 'q'
+
+    with mock.patch.dict(sys.modules, self._mock_posix_terminal()):
+      importlib.reload(terminal)
+      with mock.patch('builtins.open', side_effect=OSError('no tty')), \
+          mock.patch.object(sys, 'stdin', fake_stdin):
+        self.assertEqual(terminal._GetChar(), 'q')
+      fake_stdin.close.assert_not_called()
+
+  def testPosixGetCharClosesOpenedTty(self):
+    fake_tty_file = mock.MagicMock()
+    fake_tty_file.fileno.return_value = 3
+    fake_tty_file.read.return_value = 'n'
+
+    with mock.patch.dict(sys.modules, self._mock_posix_terminal()):
+      importlib.reload(terminal)
+      with mock.patch('builtins.open', return_value=fake_tty_file):
+        self.assertEqual(terminal._GetChar(), 'n')
+      fake_tty_file.close.assert_called_once()
 
 
 if __name__ == '__main__':

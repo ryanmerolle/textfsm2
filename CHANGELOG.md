@@ -6,6 +6,29 @@ ntc-templates performance.
 
 ## Unreleased
 
+Parity with textfsm 2.1.2, the latest release, and the fixes on textfsm's
+main branch since then:
+
+- A `Value` regex may end in an escaped backslash, such as
+  `Value beer (boo\\)`; only an odd number of backslashes before the closing
+  parenthesis escapes it (google/textfsm#154, textfsm 2.1.2).
+- `TextTable.sort()` sorts columns that mix numbers with text, numbers
+  first, and columns holding `List` values, instead of raising `TypeError`
+  (google/textfsm#158, textfsm 2.1.2).
+- `CliTable.ParseCmd()` accepts `templates` as a list of names as well as a
+  `:`-separated string (google/textfsm#164).
+- `TextTable.extend()`, which `CliTable.ParseCmd()` uses to merge the tables
+  of several templates, looks rows up by key instead of scanning the other
+  table for every row (google/textfsm#161).
+- The pager shows empty text instead of raising `ZeroDivisionError`
+  (google/textfsm#162), reads keys as `str` on Windows (google/textfsm#163),
+  and no longer closes `sys.stdin` when no `/dev/tty` is available
+  (google/textfsm#180).
+- google/textfsm#151 (non-participating alternation groups) is now released
+  in textfsm 2.1.2, but textfsm2 still defaults to textfsm 2.1.1's behaviour,
+  because ntc-templates' reference data expects it; nothing changes for
+  existing users, and `TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=1` still opts in.
+
 ## 0.1.1 - 2026-12-02
 
 - `TextTable.NewRow` and `TextTable.Append` now follow in-place changes to the

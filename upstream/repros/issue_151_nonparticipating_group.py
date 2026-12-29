@@ -2,11 +2,13 @@
 
 When a rule matches through an alternation branch without the Value's group
 (`^$boo|zz`), textfsm 2.1.1 assigns None: List values gain a literal None
-and Filldown memory is wiped. Main leaves the Value unchanged.
+and Filldown memory is wiped. textfsm 2.1.2 (and main) leave the Value
+unchanged.
 
-The fix is unreleased and breaks 28 ntc-templates tests, so textfsm2 keeps
+The fix was released in textfsm 2.1.2 but breaks 28 tests of ntc-templates
+9.4.0, whose reference data still expects 2.1.1's results, so textfsm2 keeps
 the 2.1.1 behaviour by default; TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=1 (or
-TextFSM.SKIP_NONPARTICIPATING_GROUPS) opts in to main's
+TextFSM.SKIP_NONPARTICIPATING_GROUPS) opts in to 2.1.2's
 (docs/explanation/compatibility.md).
 """
 
@@ -17,6 +19,7 @@ ISSUE = 151
 TITLE = "Non-participating alternation group assigns None"
 EXPECTED = {
     "2.1.1": "[[['one', None], '']]",
+    "2.1.2": "[[['one'], '']]",
     "main": "[[['one'], '']]",
     "textfsm2": "[[['one', None], '']]",
     "textfsm2-opt-in": "[[['one'], '']]",

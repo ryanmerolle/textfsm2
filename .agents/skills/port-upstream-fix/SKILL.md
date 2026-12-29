@@ -57,15 +57,16 @@ handle each one on its own.
 ## 2. Decide whether textfsm2 follows it
 
 textfsm2 follows textfsm's main branch, with one exception so far:
-google/textfsm#151, which is unreleased and breaks ntc-templates tests, so
+google/textfsm#151, released in textfsm 2.1.2 but still breaking
+ntc-templates tests (its reference data expects 2.1.1's results), so
 textfsm2 keeps textfsm 2.1.1's behaviour by default with an opt-in
 (`TEXTFSM_SKIP_NONPARTICIPATING_GROUPS`). Use the same test for a new change:
 
-- Released, or a plain bug fix that cannot change correct results: follow it.
-- Unreleased and it changes results that published templates rely on: check
-  with `make reference` after porting. If the ntc-templates suite breaks,
-  stop and ask the maintainer: default to 2.1.1 behaviour plus an opt-in, as
-  for #151, or follow main.
+- A plain bug fix that cannot change correct results: follow it.
+- A change to results that published templates rely on, released or not:
+  check with `make reference` after porting. If the ntc-templates suite
+  breaks, stop and ask the maintainer: default to the earlier behaviour plus
+  an opt-in, as for #151, or follow upstream.
 
 Write the decision down; it goes into `upstream/` in step 5.
 
@@ -139,7 +140,7 @@ Run all of these; the project tests alone do not prove exactness:
 uv run --no-sync pytest -q -m ''   # project tests, slow cases included
 make test-ft                       # free-threaded 3.15t
 cargo test --lib                   # if src/ changed
-make upstream                      # every repro, textfsm 2.1.1 vs main vs textfsm2
+make upstream                      # every repro, textfsm 2.1.1 and 2.1.2 vs main vs textfsm2
 make reference                     # upstream textfsm suite and ntc-templates suite
 make differential                  # against textfsm main
 uv run --no-sync prek run --all-files

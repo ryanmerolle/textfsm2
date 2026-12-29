@@ -362,12 +362,10 @@ class TextFSMValue:
                 f"Invalid Value name '{self.name}' or name too long.",
             )
 
-        if (
-            not self.regex
-            or self.regex[0] != "("
-            or self.regex[-1] != ")"
-            or self.regex[-2] == "\\"
-        ):
+        # google/textfsm#154: an odd number of backslashes before the final ')'
+        # means it is escaped; an even number (e.g. `(boo\\)`) is allowed.
+        backslashes = len(self.regex[:-1]) - len(self.regex[:-1].rstrip("\\"))
+        if not self.regex or self.regex[0] != "(" or self.regex[-1] != ")" or backslashes % 2:
             raise TextFSMTemplateError(
                 f"Value '{self.regex}' must be contained within a '()' pair.",
             )
@@ -680,10 +678,10 @@ class TextFSM:
     _DEFAULT_OPTIONS = TextFSMOptions
 
     # When a rule matches through an alternation branch that does not contain a
-    # Value's named group, TextFSM 2.1.1 (the released version, which
-    # ntc-templates and its users rely on) assigns None to that Value. textfsm's
-    # development branch (google/textfsm#151) leaves the Value unchanged
-    # instead. False (the default) keeps the 2.1.1 behaviour; set this to True,
+    # Value's named group, TextFSM 2.1.1 (which ntc-templates' reference data
+    # and its users rely on) assigns None to that Value. TextFSM 2.1.2
+    # (google/textfsm#151) leaves the Value unchanged instead. False (the
+    # default) keeps the 2.1.1 behaviour; set this to True,
     # on the class, a subclass or an instance, or set the environment variable
     # TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=1, to opt in to the new behaviour.
     SKIP_NONPARTICIPATING_GROUPS = _os.environ.get(

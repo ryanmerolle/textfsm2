@@ -1,6 +1,6 @@
 # Configure cache and compatibility
 
-Tune memory usage, enable unreleased `google/textfsm#151` behaviour, and run
+Tune memory usage, enable textfsm 2.1.2's `google/textfsm#151` behaviour, and run
 CLI template checks in CI.
 
 ## Size the compiled-template cache
@@ -48,7 +48,7 @@ Negative values for `TEXTFSM_CACHE_SIZE` or `TEXTFSM_SCRATCH_POOL` raise
 
 `textfsm2` defaults to **textfsm 2.1.1** behaviour for non-participating
 alternation groups (see [Compatibility](../explanation/compatibility.md)). Opt
-in to upstream main branch behaviour per class/instance or process-wide:
+in to textfsm 2.1.2's behaviour per class/instance or process-wide:
 
 ```python
 import textfsm2

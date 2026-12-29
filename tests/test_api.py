@@ -713,3 +713,26 @@ def test_rewrite_readme_urls():
     assert "[web](https://example.com)" in out
     assert "[mail](mailto:a@b.c)" in out
     assert "[sec](#install)" in out
+
+
+def test_extend_by_key_matches_list_values_and_keeps_first_match() -> None:
+    """google/textfsm#161: extend() indexes the other table by key.
+
+    List values (as List Values produce) still match by content, the first
+    matching row of the other table wins, and rows without a match keep the
+    new column's default, as with upstream's former row-by-row scan.
+    """
+    base = texttable.TextTable()
+    base.header = ("Port", "Vlans")
+    base.Append(("eth0", ["10", "20"]))
+    base.Append(("eth1", ["30"]))
+    base.Append(("eth2", []))
+
+    other = texttable.TextTable()
+    other.header = ("Port", "Vlans", "Speed")
+    other.Append(("eth0", ["10", "20"], "10G"))
+    other.Append(("eth0", ["10", "20"], "1G"))  # duplicate key: ignored
+    other.Append(("eth1", ["31"], "25G"))  # Vlans differ: no match
+
+    base.extend(other, keys=("Port", "Vlans"))
+    assert [row["Speed"] for row in base] == ["10G", "", ""]

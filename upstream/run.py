@@ -4,7 +4,8 @@
 
 Implementations (columns):
 
-- `2.1.1`: the released textfsm, from the `textfsm/` submodule's v2.1.1 tag;
+- `2.1.1`: textfsm 2.1.1, from the `textfsm/` submodule's v2.1.1 tag;
+- `2.1.2`: textfsm 2.1.2, the latest release, from the v2.1.2 tag;
 - `main`: textfsm's main branch, the submodule checkout (`make refs`);
 - `textfsm2`: this package, default settings;
 - `textfsm2-opt-in`: this package with TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=1.
@@ -28,8 +29,9 @@ ROOT = HERE.parent
 REPROS = HERE / "repros"
 SUBMODULE = ROOT / "reference" / "textfsm"
 EXTRACT = ROOT / ".bench" / "upstream"
-RELEASED_TAG = "v2.1.1"
-IMPLS = ("2.1.1", "main", "textfsm2", "textfsm2-opt-in")
+# Released versions checked, oldest first: implementation name -> git tag.
+RELEASES = {"2.1.1": "v2.1.1", "2.1.2": "v2.1.2"}
+IMPLS = (*RELEASES, "main", "textfsm2", "textfsm2-opt-in")
 
 
 def repros() -> list[Path]:
@@ -46,13 +48,13 @@ def load_repro(path: Path) -> ModuleType:
     return module
 
 
-def _released_checkout() -> Path | None:
-    """textfsm at the release tag, extracted from the submodule's history."""
-    dest = EXTRACT / RELEASED_TAG
+def _released_checkout(tag: str) -> Path | None:
+    """textfsm at a release tag, extracted from the submodule's history."""
+    dest = EXTRACT / tag
     if (dest / "textfsm" / "parser.py").is_file():
         return dest
     res = subprocess.run(
-        ["git", "-C", str(SUBMODULE), "archive", RELEASED_TAG, "textfsm"],
+        ["git", "-C", str(SUBMODULE), "archive", tag, "textfsm"],
         capture_output=True,
         check=False,
     )
@@ -77,9 +79,10 @@ def available() -> dict[str, tuple[list[str], dict[str, str]]]:
         if k not in ("PYTHONPATH", "TEXTFSM_SKIP_NONPARTICIPATING_GROUPS")
     }
     impls: dict[str, tuple[list[str], dict[str, str]]] = {}
-    released = _released_checkout()
-    if released is not None:
-        impls["2.1.1"] = ([], {**base, "PYTHONPATH": str(released)})
+    for name, tag in RELEASES.items():
+        released = _released_checkout(tag)
+        if released is not None:
+            impls[name] = ([], {**base, "PYTHONPATH": str(released)})
     if (SUBMODULE / "textfsm" / "parser.py").is_file():
         impls["main"] = ([], {**base, "PYTHONPATH": str(SUBMODULE)})
     impls["textfsm2"] = (["--textfsm2"], base)

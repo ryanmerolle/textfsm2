@@ -40,6 +40,19 @@ class TableError(Error):
     """Error in TextTable."""
 
 
+def _freeze(val: Any) -> Any:
+    """A hashable stand-in for a cell value, for indexing rows by key.
+
+    google/textfsm#161: List values become tuples (recursively) and dicts become
+    sorted tuples of items, so `TextTable.extend` can look rows up by key.
+    """
+    if isinstance(val, list):
+        return tuple(_freeze(v) for v in val)
+    if isinstance(val, dict):
+        return tuple(sorted((k, _freeze(v)) for k, v in val.items()))
+    return val
+
+
 class Row(dict):
     """Represents a table row. We implement this as an ordered dictionary.
 
@@ -557,11 +570,13 @@ class TextTable:
             """Default key func is to create a list of all fields."""
             result = []
             for key in self.header:
-                # Try sorting as numerical value if possible.
+                # Try sorting as numerical value if possible. google/textfsm#158:
+                # numbers sort before other values so that mixed columns (e.g.
+                # '1500' and 'auto') and List values can still be compared.
                 try:
-                    result.append(float(value[key]))
-                except ValueError:
-                    result.append(value[key])
+                    result.append((0, float(value[key])))
+                except (TypeError, ValueError):
+                    result.append((1, value[key]))
             return result
 
         key = key or _DefaultKey
@@ -616,15 +631,21 @@ class TextTable:
                     row1[column] = row2[column]
             return
 
+        # google/textfsm#161: index the other table by key once (first match
+        # wins, as before) instead of scanning it for every row. List and dict
+        # values are frozen into tuples so they can be dictionary keys.
+        key_cols = tuple(keys)
+        key_index: dict[tuple[Any, ...], Row] = {}
+        for row2 in table:
+            key = tuple(_freeze(row2[k]) for k in key_cols)
+            if key not in key_index:
+                key_index[key] = row2
+
         for row1 in self:
-            for row2 in table:
-                for k in keys:
-                    if row1[k] != row2[k]:
-                        break
-                else:
-                    for column in extend_with:
-                        row1[column] = row2[column]
-                    break
+            row2 = key_index.get(tuple(_freeze(row1[k]) for k in key_cols))
+            if row2 is not None:
+                for column in extend_with:
+                    row1[column] = row2[column]
 
     def Remove(self, row: int) -> None:
         """Removes a row from the table.

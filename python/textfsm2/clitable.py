@@ -424,10 +424,14 @@ class CliTable(texttable.TextTable):
         if "Template" not in self.index.index.header:  # pylint: disable=E1103  # ty: ignore[missing-union-attribute]
             raise CliTableError("Index file does not have 'Template' column.")
 
-    def _TemplateNamesToFiles(self, template_str: str) -> list[IO[str]]:
-        """Parses a string of templates into a list of file handles."""
+    def _TemplateNamesToFiles(self, template_str: str | Iterable[str]) -> list[IO[str]]:
+        """Parses a string or a list of templates into a list of file handles."""
 
-        template_list = template_str.split(":")
+        # google/textfsm#164: also accept the names as a list.
+        if isinstance(template_str, str):
+            template_list = template_str.split(":")
+        else:
+            template_list = list(template_str)
         template_files: list[IO[str]] = []
 
         try:
@@ -441,7 +445,10 @@ class CliTable(texttable.TextTable):
         return template_files
 
     def ParseCmd(
-        self, cmd_input: str, attributes: Any = None, templates: str | None = None
+        self,
+        cmd_input: str,
+        attributes: Any = None,
+        templates: str | Iterable[str] | None = None,
     ) -> None:
         """Creates a TextTable table of values from cmd_input string.
 
@@ -451,7 +458,8 @@ class CliTable(texttable.TextTable):
         Args:
           cmd_input: String, Device/command response.
           attributes: Dict, attribute that further refine matching template.
-          templates: String list of templates to parse with. If None, uses index
+          templates: Template names to parse with, either as a list or as a single
+            string with the names separated by ':'. If None, uses index
 
         Raises:
           CliTableError: A template was not found for the given command.

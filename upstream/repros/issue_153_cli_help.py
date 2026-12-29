@@ -2,7 +2,7 @@
 
 textfsm 2.1.1 sets the help message only under `if __name__ == '__main__':`,
 but the console script calls parser.main() directly, so `--help` raises
-NameError. Fixed on main. textfsm2 follows main.
+NameError. Fixed in textfsm 2.1.2. textfsm2 follows it.
 """
 
 import contextlib
@@ -13,6 +13,7 @@ ISSUE = 153
 TITLE = "`textfsm --help` raises NameError"
 EXPECTED = {
     "2.1.1": "NameError",
+    "2.1.2": "returns 0 and prints the usage",
     "main": "returns 0 and prints the usage",
     "textfsm2": "returns 0 and prints the usage",
     "textfsm2-opt-in": "returns 0 and prints the usage",

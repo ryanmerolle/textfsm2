@@ -102,7 +102,7 @@ differential: refs ## Differential test against the reference implementation (on
 		--inputs reference/ntc-templates/tests --jobs 0 $(ARGS)
 
 .PHONY: upstream
-upstream: refs ## Run the upstream repros against textfsm 2.1.1, main and textfsm2 (upstream/)
+upstream: refs ## Run the upstream repros against textfsm 2.1.1, 2.1.2, main and textfsm2 (upstream/)
 	$(UV_RUN) python upstream/run.py
 
 .PHONY: coverage

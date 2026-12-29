@@ -133,9 +133,9 @@ try:
                 ch += read_tty.read(2)
         finally:
             termios.tcsetattr(fd, termios.TCSADRAIN, old)
-            # As upstream: never equal (a str and a file), so this also closes
-            # sys.stdin when it was the fallback. Kept for identical behaviour.
-            if sys.stdin != "_tty":
+            # google/textfsm#180: close the /dev/tty we opened, never the
+            # sys.stdin fallback.
+            if read_tty is not sys.stdin:
                 read_tty.close()
         return ch
 
@@ -146,10 +146,12 @@ except (ImportError, ModuleNotFoundError):
 
     def _MSGetChar() -> str:
         """Read a single character (or escape sequence) from the Windows console."""
-        ch = msvcrt.getch()  # type: ignore
+        # google/textfsm#163: getwch() returns str, as _GetChar promises;
+        # getch() returned bytes, which the pager never matched.
+        ch = msvcrt.getwch()  # type: ignore
         # Also support arrow key shortcuts (escape + 2 chars)
         if ord(ch) == 27:
-            ch += msvcrt.getch()  # type: ignore
+            ch += msvcrt.getwch()  # type: ignore
         return ch
 
     _GetChar = _MSGetChar  # ty: ignore[invalid-assignment]
@@ -400,7 +402,9 @@ class Pager:
             if self._delay:
                 time.sleep(self._delay)
 
-        return (end, end / len(text_list) * 100, total_length)
+        # google/textfsm#162: empty text is 100% shown, not a ZeroDivisionError.
+        percent = end / total_length * 100 if total_length else 100.0
+        return (end, percent, total_length)
 
     def _WriteOut(self, text: str) -> None:
         """Write text to stdout."""

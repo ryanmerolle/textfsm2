@@ -38,8 +38,8 @@ wall time, CPU time, peak memory, free-threaded vs standard, and coverage.
   performance goals on release builds (`scripts/bench/gate.py`; floors and
   the measurements behind them are documented there). CI runs it on the PR's perf
   results. `--record` keeps the run in `scripts/bench/results/`
-- `make upstream`: the upstream repros (`upstream/`), textfsm 2.1.1 vs main
-  vs textfsm2, for every case where upstream's versions disagree
+- `make upstream`: the upstream repros (`upstream/`), textfsm 2.1.1 and 2.1.2
+  vs main vs textfsm2, for every case where upstream's versions disagree
 - `make deny`: `cargo deny check` against `deny.toml` (advisories, licenses,
   duplicate crates); CI's `deny` job
 - `make sdist`: build the sdist and check its contents

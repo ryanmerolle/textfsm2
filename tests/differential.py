@@ -116,19 +116,27 @@ def mutate_text(rng, text):
 def known_divergence(template):
     """Differences between textfsm 2.1.1 and its development branch.
 
-    textfsm2 follows the development branch's bug fixes (google/textfsm#149:
-    Value names containing a backslash are rejected with TextFSMTemplateError;
-    2.1.1 fed them to re.sub and raised re.error or built a mangled template).
+    textfsm2 follows the development branch's bug fixes, released in textfsm
+    2.1.2:
+
+    - google/textfsm#149: Value names containing a backslash are rejected with
+      TextFSMTemplateError; 2.1.1 fed them to re.sub and raised re.error or
+      built a mangled template.
+    - google/textfsm#154: a Value regex ending in an escaped backslash, such
+      as `(boo\\\\)`, is accepted; 2.1.1 saw the backslash before the closing
+      parenthesis and raised TextFSMTemplateError.
     """
     for line in template.split("\n"):
         if line.startswith("Value "):
             tokens = line.split(" ")
-            name = (
-                tokens[2]
-                if len(tokens) > 3 and not tokens[2].startswith("(")
-                else (tokens[1] if len(tokens) > 1 else "")
-            )
+            has_options = len(tokens) > 3 and not tokens[2].startswith("(")
+            name = tokens[2] if has_options else (tokens[1] if len(tokens) > 1 else "")
             if "\\" in name:
+                return True
+            regex = " ".join(tokens[3:] if has_options else tokens[2:])
+            body = regex[:-1]
+            backslashes = len(body) - len(body.rstrip("\\"))
+            if regex.endswith(")") and backslashes and backslashes % 2 == 0:
                 return True
     return False
 

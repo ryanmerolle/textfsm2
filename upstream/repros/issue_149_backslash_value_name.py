@@ -2,8 +2,8 @@
 
 textfsm 2.1.1 passes the Value name to re.sub() as part of the replacement
 string, so `Value beer\\ol1 (\\S+)` fails with a raw re.error (bad escape)
-instead of a template error. Fixed on main by rejecting the name with
-TextFSMTemplateError. textfsm2 follows main.
+instead of a template error. Fixed in textfsm 2.1.2 by rejecting the name with
+TextFSMTemplateError. textfsm2 follows 2.1.2.
 """
 
 import io
@@ -14,6 +14,7 @@ ISSUE = 149
 TITLE = "Backslash in a Value name raises re.error"
 EXPECTED = {
     "2.1.1": "re.error",
+    "2.1.2": "TextFSMTemplateError",
     "main": "TextFSMTemplateError",
     "textfsm2": "TextFSMTemplateError",
     "textfsm2-opt-in": "TextFSMTemplateError",

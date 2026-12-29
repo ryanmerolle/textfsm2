@@ -295,7 +295,10 @@ impl<'a, V: Validator> Parser<'a, V> {
         }
 
         let rc: Vec<char> = regex.chars().collect();
-        if rc.is_empty() || rc[0] != '(' || rc[rc.len() - 1] != ')' || rc[rc.len() - 2] == '\\' {
+        // google/textfsm#154: the final ')' is escaped only by an odd number of
+        // backslashes before it, so `(boo\\)` (an escaped backslash) is valid.
+        let backslashes = rc.iter().rev().skip(1).take_while(|&&c| c == '\\').count();
+        if rc.is_empty() || rc[0] != '(' || rc[rc.len() - 1] != ')' || backslashes % 2 == 1 {
             return template_err(format!(
                 "Value '{regex}' must be contained within a '()' pair."
             ));
