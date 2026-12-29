@@ -77,27 +77,36 @@ audit also catches gaps an earlier port missed. Record each row as
   (regex)`, name length and characters, the `()` pair check), comments,
   state names and reserved states (`Start`, `End`, `EOF`), rule lines
   (`^regex`, `${var}` and `$var` substitution, `$$`), the `->` action syntax.
+
 - **Value options**: `Filldown`, `Fillup`, `Key`, `List`, `Required`, and
   custom `TextFSMOptions` subclasses (`GetOption`, `ValidOptions`).
+
 - **Rule actions**: line actions `Next`/`Continue`, record actions
   `Record`/`NoRecord`/`Clear`/`Clearall`, state transitions, `Error` with and
   without a message, and the combinations upstream rejects.
+
 - **Errors**: `Error`, `UsageError`, `TextFSMError`, `TextFSMTemplateError`,
   `CliTableError`, `TableError`, `IndexTableError`; grep each upstream
   message in `python/textfsm2` and `src/` (Rust raises many of them).
+
 - **Parsing API**: `ParseText` (`eof=`), `ParseTextToDicts`, `Reset`,
   `GetValuesByAttrib`, `header`, `values`, `states`, `state_list`,
   `value_map`, `_cur_state`, `MAX_NAME_LEN`.
+
 - **CliTable / IndexTable** (`clitable.py`): index file reading, `[[ ]]`
   completion, `ParseCmd` (`attributes`, `templates`), superkeys,
   `KeyValue`, `sort`, `LabelValueTable`, and textfsm2's fast paths there.
+
 - **TextTable / Row** (`texttable.py`): construction, `Append`, `NewRow`,
   `AddColumn`, `Remove`, `Filter`, `Map`, `sort`, `extend`, `RowWith`,
   `CsvToTable`, `FormattedTable`, `LabelValueTable`, `table` text form.
+
 - **terminal.py**: `Pager`, `AnsiText`, `StripAnsiText`, `EncloseAnsiText`,
   `LineWrap`, `_GetChar` on POSIX and Windows.
+
 - **CLI**: `textfsm2 template input` against `python -m textfsm.parser`
   (`--help`, output, exit codes).
+
 - **Suites**: upstream's tests vendored in `tests/upstream_textfsm/` at the
   new head, ntc-templates, the differential test.
 
@@ -160,6 +169,7 @@ fixes included") and the table in `upstream/README.md`. Open one pull
 request; follow `.github/pull_request_template.md` and put this first:
 
 - What upstream release and main commit it reaches, and the pin move.
+
 - A parity table, one row per upstream change or checklist area that
   changed, plus one row for the API diff:
 
@@ -169,8 +179,10 @@ request; follow `.github/pull_request_template.md` and put this first:
 
 - Intentional differences kept, each with its reason, and what was left
   out (packaging-only commits, untestable platform changes) and why.
+
 - Evidence: suite counts, `make upstream` table, differential results, the
   API diff result.
+
 - Decisions for the maintainer, stated as questions.
 
 Then watch CI and fix failures; do not merge.

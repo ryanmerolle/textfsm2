@@ -89,6 +89,7 @@ print(json.dumps(out))
 
 
 def probe(package: str, pythonpath: str | None) -> dict[str, dict[str, str]]:
+    """The public API of `package`, imported with only `pythonpath` on sys.path."""
     env_path = [pythonpath] if pythonpath else []
     res = subprocess.run(
         [sys.executable, "-P", "-c", PROBE, package, *MODULES],
@@ -101,6 +102,7 @@ def probe(package: str, pythonpath: str | None) -> dict[str, dict[str, str]]:
 
 
 def main() -> int:
+    """Print the differences; 1 if a name is missing or a signature changed."""
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--ref", default="reference/textfsm", help="google/textfsm checkout")
     args = ap.parse_args()

@@ -27,7 +27,9 @@ TEMPLATE = "Value Col1 (\\S+)\nValue Col2 (\\S+)\n\nStart\n  ^${Col1} ${Col2} ->
 
 def observe(textfsm: ModuleType) -> str:
     clitable = importlib.import_module(f"{textfsm.__name__}.clitable")
-    with tempfile.TemporaryDirectory() as tmp:
+    # CliTable keeps the index file open (as upstream does), which Windows
+    # will not let the temporary directory delete.
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         Path(tmp, "index").write_text(INDEX, encoding="utf-8")
         Path(tmp, "templateA").write_text(TEMPLATE, encoding="utf-8")
         table = clitable.CliTable("index", tmp)
