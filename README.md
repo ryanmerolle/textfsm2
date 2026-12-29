@@ -113,8 +113,9 @@ from ntc_templates.parse import parse_output  # runs on textfsm2
 ### CLI
 
 ```sh
-uvx textfsm2 template.textfsm input.txt
-uv run textfsm2 template.textfsm input.txt
+uvx textfsm2 template.textfsm input.txt         # no install needed
+uv run textfsm2 template.textfsm input.txt      # inside a uv project
+uv tool install textfsm2                        # put `textfsm2` on your PATH
 textfsm2 template.textfsm input.txt
 ```
 

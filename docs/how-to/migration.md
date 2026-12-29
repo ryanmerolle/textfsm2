@@ -29,6 +29,12 @@ except ModuleNotFoundError:
 
 ## Accelerate third-party libraries (`alias_textfsm`)
 
+Add `textfsm2` next to the library, for example:
+
+```sh
+uv add textfsm2 ntc-templates
+```
+
 Libraries such as `ntc-templates` and `netmiko` import `textfsm` directly. Call
 `textfsm2.alias_textfsm()` at the top of your application entrypoint so
 every subsequent `import textfsm` resolves to `textfsm2` process-wide:
