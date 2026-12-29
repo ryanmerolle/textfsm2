@@ -115,7 +115,7 @@ def cache_clear() -> None:
     """Drop all cached compiled templates."""
 
 def cache_info() -> tuple[int, int, int, int]:
-    """Return ``(hits, misses, maxsize, currsize)`` for the template cache."""
+    """Return ``(hits, misses, currsize, maxsize)`` for the template cache."""
 
 def set_scratch_pool(size: int) -> None:
     """Set the maximum number of pooled search caches per compiled template."""

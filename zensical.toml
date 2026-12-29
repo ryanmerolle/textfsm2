@@ -1,53 +1,163 @@
+# Zensical documentation site: `make docs` builds it into site/, `make docs-serve` previews it.
+# The pages in docs/ follow Diátaxis (https://diataxis.fr): tutorials, how-to guides,
+# reference and explanation. Pages that say what README.md, CONTRIBUTING.md or SECURITY.md
+# say include their text with pymdownx.snippets, so each fact is written once and GitHub,
+# PyPI and the site agree.
+
 [project]
 site_name = "TextFSM2"
-site_description = "Drop-in replacement for TextFSM with a Rust core."
+# Published to GitHub Pages by .github/workflows/docs.yaml; llms.txt and instant navigation need it
 site_url = "https://ryanmerolle.github.io/textfsm2/"
+site_description = "Drop-in replacement for TextFSM with a Rust core."
 repo_url = "https://github.com/ryanmerolle/textfsm2"
 repo_name = "ryanmerolle/textfsm2"
+edit_uri = "blob/main/docs/"
+copyright = "Licensed under the Apache License 2.0"
+# The landing page's styles and the docs' colors; see docs/stylesheets/extra.css
+extra_css = ["stylesheets/extra.css"]
+extra_javascript = [{ path = "javascripts/textfsm2.js", defer = true }]
+docs_dir = "docs"
+site_dir = "site"
+# `zensical serve` rebuilds when an included file, a macro's source or the template override changes
+watch = [
+  "README.md",
+  "CONTRIBUTING.md",
+  "SECURITY.md",
+  "python/textfsm2/_core.pyi",
+  "python/textfsm2/clitable.py",
+  "python/textfsm2/parser.py",
+  "python/textfsm2/terminal.py",
+  "python/textfsm2/texttable.py",
+  "scripts/docs_macros.py",
+  "overrides/main.html",
+]
+
 nav = [
   { "Home" = "index.md" },
   { "Tutorials" = [
+    "tutorials/index.md",
     { "Quickstart" = "tutorials/quickstart.md" },
-  ]},
+  ] },
   { "How-to guides" = [
-    { "Migrate from textfsm" = "guides/migration.md" },
-    { "Configure cache and compatibility" = "guides/configuration.md" },
-  ]},
+    "how-to/index.md",
+    { "Migrate from textfsm" = "how-to/migration.md" },
+    { "Configure cache and compatibility" = "how-to/configuration.md" },
+    { "Contribute to TextFSM2" = "how-to/contribute.md" },
+  ] },
   { "Reference" = [
+    "reference/index.md",
     { "API, CLI, and environment" = "reference/api.md" },
     { "Template syntax" = "reference/templates.md" },
     { "Benchmarks" = "reference/benchmarks.md" },
-  ]},
+    { "Security policy" = "reference/security.md" },
+  ] },
   { "Explanation" = [
+    "explanation/index.md",
+    { "Goals and what is next" = "explanation/goals.md" },
     { "How it works" = "explanation/how-it-works.md" },
     { "Compatibility" = "explanation/compatibility.md" },
-  ]},
+  ] },
 ]
 
 [project.theme]
-features = ["content.action.copy", "content.code.copy", "navigation.instant", "navigation.sections"]
+language = "en"
+logo = "assets/images/favicon.svg"
+favicon = "assets/images/favicon.svg"
+# Open Graph and Twitter card tags, and schema.org data, for every page
+custom_dir = "overrides"
+# The system font stack: no fonts are loaded from Google, so the build needs no network
+font = false
+features = [
+  "content.action.copy",
+  "content.action.view",
+  "content.code.annotate",
+  "content.code.copy",
+  "content.code.select",
+  "content.footnote.tooltips",
+  "content.tabs.link",
+  "content.tooltips",
+  "navigation.expand",
+  "navigation.footer",
+  "navigation.indexes",
+  "navigation.instant",
+  "navigation.instant.prefetch",
+  "navigation.instant.progress",
+  "navigation.path",
+  "navigation.sections",
+  "navigation.top",
+  "navigation.tracking",
+  "search.highlight",
+  "search.share",
+  "search.suggest",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Switch to light mode"
 
 [[project.theme.palette]]
 media = "(prefers-color-scheme: light)"
 scheme = "default"
-primary = "blue"
-accent = "blue"
+primary = "custom"
+accent = "custom"
 toggle.icon = "lucide/sun"
 toggle.name = "Switch to dark mode"
 
 [[project.theme.palette]]
 media = "(prefers-color-scheme: dark)"
 scheme = "slate"
-primary = "blue"
-accent = "blue"
+primary = "custom"
+accent = "custom"
 toggle.icon = "lucide/moon"
-toggle.name = "Switch to light mode"
+toggle.name = "Switch to system preference"
 
-[project.plugins.minify]
-minify_html = true
+[project.theme.icon]
+repo = "fontawesome/brands/github"
 
-[project.plugins.social]
+[[project.extra.social]]
+icon = "fontawesome/brands/github"
+link = "https://github.com/ryanmerolle/textfsm2"
+name = "TextFSM2 on GitHub"
 
+[[project.extra.social]]
+icon = "fontawesome/brands/python"
+link = "https://pypi.org/project/textfsm2/"
+name = "textfsm2 on PyPI"
+
+[project.markdown_extensions]
+abbr = {}
+admonition = {}
+attr_list = {}
+def_list = {}
+footnotes = {}
+md_in_html = {}
+tables = {}
+toc.permalink = true
+pymdownx.betterem = {}
+pymdownx.details = {}
+# Shortcodes such as :white_check_mark: render as icons, as they do on GitHub
+pymdownx.emoji.emoji_generator = "zensical.extensions.emoji.to_svg"
+pymdownx.emoji.emoji_index = "zensical.extensions.emoji.twemoji"
+pymdownx.highlight.anchor_linenums = true
+pymdownx.highlight.line_spans = "__span"
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.inlinehilite = {}
+pymdownx.keys = {}
+pymdownx.superfences = {}
+pymdownx.tabbed.alternate_style = true
+pymdownx.tasklist.custom_checkbox = true
+# `--8<-- "README.md:goals"` includes a section between `<!-- --8<-- [start:goals] -->` and
+# `[end:goals]` markers. Paths are relative to the repository root; a missing file or section
+# fails the build.
+pymdownx.snippets.base_path = ["."]
+pymdownx.snippets.check_paths = true
+
+# llms.txt: an index of the site for language models, a Markdown copy of each page, and
+# llms-full.txt with every page in one file. `content.action.copy` adds "Copy as Markdown".
+# tests/test_docs_config.py checks that every page in nav is listed here.
 [project.plugins.llmstxt]
 full_output = "llms-full.txt"
 markdown_description = """
@@ -65,19 +175,37 @@ results and the same exceptions, with a Rust core that parses much faster.
 
 [project.plugins.llmstxt.sections]
 "Getting started" = [
-  { "index.md" = "What TextFSM2 is, installation and a first parse" },
+  { "index.md" = "What TextFSM2 is, installation, a first parse and the benchmark summary" },
+  { "tutorials/index.md" = "The tutorials" },
   { "tutorials/quickstart.md" = "Write a template, parse router output in Python and check it from the CLI" },
 ]
 "How-to guides" = [
-  { "guides/migration.md" = "Switch from textfsm, including alias_textfsm() for ntc-templates and netmiko" },
-  { "guides/configuration.md" = "Size the compiled-template cache, opt in to google/textfsm#151 behaviour, check templates in CI" },
+  { "how-to/index.md" = "The how-to guides" },
+  { "how-to/migration.md" = "Switch from textfsm, including alias_textfsm() for ntc-templates and netmiko" },
+  { "how-to/configuration.md" = "Size the compiled-template cache, opt in to google/textfsm#151 behaviour, check templates in CI" },
+  { "how-to/contribute.md" = "Set up a checkout, run the tests and benchmarks, write docs and open a pull request" },
 ]
 "Reference" = [
-  { "reference/api.md" = "Exports, CLI entrypoints, cache controls and environment variables" },
+  { "reference/index.md" = "The reference pages" },
+  { "reference/api.md" = "Exports, CLI entrypoints, cache controls, exceptions and environment variables" },
   { "reference/templates.md" = "TextFSM template and CliTable index syntax" },
+  { "reference/security.md" = "Supported versions and private vulnerability reporting" },
 ]
 "Optional" = [
+  { "explanation/index.md" = "The explanation pages" },
+  { "explanation/goals.md" = "What TextFSM2 is for and what may come next" },
   { "explanation/compatibility.md" = "Where TextFSM2 follows textfsm main or 2.1.1, and free-threaded Python support" },
   { "explanation/how-it-works.md" = "The Rust core and when it hands work back to Python" },
   { "reference/benchmarks.md" = "Speed, CPU time and memory against textfsm 2.1.1" },
 ]
+
+# Jinja macros from scripts/docs_macros.py, only on pages with `render_macros: true`, so
+# braces in templates and included READMEs stay text. A macro error fails the build.
+[project.plugins.macros]
+module_name = "scripts/docs_macros"
+render_by_default = false
+on_error_fail = true
+on_undefined = "strict"
+
+[project.plugins.minify]
+minify_html = true

@@ -111,7 +111,7 @@ coverage: ## Line coverage of the Python package and Rust core (needs cargo-llvm
 	$(UV_RUN) python scripts/impact.py report --head-cov .bench/impact/head-cov.json --out .bench/impact/impact.md
 
 .PHONY: check
-check: lint test test-rust ## Lint plus the Python and Rust tests
+check: lint test test-rust docs ## Lint, the Python and Rust tests, and a strict docs build
 
 ##@ Lint and format
 
@@ -155,7 +155,7 @@ sdist: ## Build the sdist into dist/ and check its contents
 ##@ Docs
 
 .PHONY: docs
-docs: ## Build the docs site into site/ (strict)
+docs: ## Build the docs site into site/ (strict: a broken link, anchor, include or macro fails it)
 	uv run --group docs zensical build --strict --clean
 
 .PHONY: docs-serve

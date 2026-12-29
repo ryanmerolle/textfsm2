@@ -78,7 +78,7 @@ reference = [
     "tomli>=2.5.0",
 ]
 docs = [
-    "zensical>=0.1.3",
+    "zensical>=0.1.7",
 ]
 
 [build-system]

@@ -19,6 +19,7 @@ same API and the same output, parsed much faster. It installs as
 
 ## Goals
 
+<!-- --8<-- [start:goals] -->
 1. **Faster ETL.** Make TextFSM parsing fast enough that it stops being the
    slow step in network-automation ETL pipelines.
 2. **Threads and free-threaded Python.** Scale across threads on standard
@@ -36,6 +37,7 @@ back to the original Python code. Every pull request reports its effect on
 speed, CPU time, memory, free-threaded performance, and test coverage, and
 every release publishes the same comparison against textfsm in the
 [benchmarks](https://ryanmerolle.github.io/textfsm2/reference/benchmarks/).
+<!-- --8<-- [end:goals] -->
 
 <!-- bench-chart:start -->
 <p align="center">
@@ -140,12 +142,14 @@ free-threaded Python, and notes on caching and how to reproduce the results.
 
 ## Exploring next
 
+<!-- --8<-- [start:next] -->
 - **Publishing the Rust core as a crate**, so Rust programs can parse TextFSM
   templates without Python.
 - **Better errors for template authors and users**: point at the template
   line and rule that failed, and say why. Error types and messages must stay
   identical to textfsm, so this would add detail (for example exception notes
   or opt-in diagnostics) rather than change what code relies on today.
+<!-- --8<-- [end:next] -->
 
 Ideas and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
 

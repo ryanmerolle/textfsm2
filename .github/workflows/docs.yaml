@@ -1,13 +1,16 @@
 ---
 name: Docs
 
-# Builds and deploys the docs site to GitHub Pages. The release workflow
-# calls this after publishing, so the site always matches the latest release
-# (its benchmark numbers are committed by `make release`). Run it by hand
-# from main to publish a docs-only fix between releases. Pull requests build
-# the docs in ci.yaml.
+# Builds the docs site and publishes it to GitHub Pages on every push to
+# main, so a merged docs fix goes live at once. The release workflow also
+# calls it after publishing, so the site rebuilds with the release's
+# benchmark numbers (committed by `make release`). Pull requests build the
+# docs in ci.yaml and keep the site as an artifact. Pages must use "GitHub
+# Actions" as its source (Settings > Pages).
 
 on:
+  push:
+    branches: [main]
   workflow_call:
   workflow_dispatch:
 

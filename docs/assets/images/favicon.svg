@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- TextFSM2's mark: two states of a finite state machine, with the
+       transition between them and the loop back that parsing follows. -->
+  <defs>
+    <linearGradient id="fsm" x1="10%" y1="10%" x2="90%" y2="90%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+    <marker id="head" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/>
+    </marker>
+    <style>
+      .node { fill: #0c182c; }
+      .text { fill: #e6edf7; }
+      @media (prefers-color-scheme: light) {
+        .node { fill: #ffffff; }
+        .text { fill: #0f172a; }
+      }
+    </style>
+  </defs>
+  <g stroke="url(#fsm)" stroke-width="3.2" fill="none" stroke-linecap="round">
+    <path d="M24 17 C31 9 39 9 44 15" marker-end="url(#head)"/>
+    <path d="M42 47 C35 55 27 55 21 49" marker-end="url(#head)"/>
+  </g>
+  <circle class="node" cx="17" cy="32" r="12" stroke="url(#fsm)" stroke-width="3.2"/>
+  <circle class="node" cx="47" cy="32" r="12" stroke="url(#fsm)" stroke-width="3.2"/>
+  <circle cx="47" cy="32" r="7.5" fill="none" stroke="url(#fsm)" stroke-width="2"/>
+  <text class="text" x="17" y="37" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="700">^</text>
+  <text class="text" x="47" y="36.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">2</text>
+</svg>
