@@ -17,6 +17,15 @@ same API and the same output, parsed much faster. It installs as
 > [report](https://github.com/ryanmerolle/textfsm2/issues/new/choose)
 > anything that behaves differently from textfsm.
 
+## Why TextFSM2
+
+<!-- --8<-- [start:why] -->
+Network-automation pipelines use TextFSM to turn the text that devices print
+into structured rows. TextFSM2 exists so that this parsing no longer holds them
+up: it does the same work in Rust. Its focus is speed with exactly textfsm's
+results, so your templates stay as they are and switching takes one line.
+<!-- --8<-- [end:why] -->
+
 ## Goals
 
 <!-- --8<-- [start:goals] -->

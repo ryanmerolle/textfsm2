@@ -132,8 +132,11 @@ Docs live in `docs/` and are built with [Zensical](https://zensical.org)
 
 - **Get started:** install TextFSM2, parse a first output, move from textfsm.
 - **Use:** the template syntax, API, CLI, and settings.
-- **Evaluate:** compatibility, benchmarks, and how it works.
-- **Project:** goals, contributing, and the security policy.
+- **Evaluate:** project status, compatibility, benchmarks, and how it works.
+- **Project:** contributing and the security policy.
+
+The landing page, `docs/index.md`, says why the project exists and shows its
+goals, both included from `README.md`.
 
 To add a page, put it in `nav` and in `[project.plugins.llmstxt.sections]`, both
 in `zensical.toml`. The folders in `docs/` don't match the navbar, because
