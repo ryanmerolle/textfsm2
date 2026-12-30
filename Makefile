@@ -135,6 +135,14 @@ deny: ## Check Rust dependencies: advisories, licenses, duplicates (needs cargo-
 lint-docs: ## rumdl (Markdown)
 	$(UV_RUN) prek run --all-files rumdl
 
+.PHONY: lint-toml
+lint-toml: ## tombi lint and format (TOML)
+	$(UV_RUN) prek run --all-files tombi-lint tombi-format
+
+.PHONY: complexity-snapshot
+complexity-snapshot: ## Record today's complex functions in complexipy-snapshot.json (prek fails on new or worse ones)
+	$(UV_RUN) complexipy --snapshot-create python scripts tests upstream
+
 .PHONY: fmt
 fmt: ## Format Python and Rust code
 	$(UV_RUN) ruff format
@@ -207,6 +215,6 @@ release: ## Prepare release VERSION=X.Y.Z: bump, measure impact, refresh docs, c
 
 .PHONY: clean
 clean: ## Remove build outputs and caches (run `make sync` afterwards)
-	rm -rf dist site .cache target .pytest_cache .ruff_cache .rumdl_cache .bench/impact
+	rm -rf dist site .cache target .pytest_cache .ruff_cache .rumdl_cache .complexipy_cache .bench/impact
 	rm -f python/textfsm2/*.so python/textfsm2/*.pyd
 	find . -name __pycache__ -type d -not -path './.venv/*' -prune -exec rm -rf {} +

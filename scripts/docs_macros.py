@@ -69,28 +69,25 @@ def core_functions() -> list[Entry]:
 
 def exceptions() -> list[Entry]:
     """Exception classes of each module in `EXCEPTION_MODULES`, in source order."""
+    return [entry for module in EXCEPTION_MODULES for entry in _module_exceptions(module)]
+
+
+def _module_exceptions(module: str) -> list[Entry]:
+    tree = ast.parse((PACKAGE / f"{module}.py").read_text(encoding="utf-8"))
+    classes = [node for node in tree.body if isinstance(node, ast.ClassDef) and node.bases]
+    names = {node.name for node in classes}
+    errors: set[str] = set()
     entries: list[Entry] = []
-    for module in EXCEPTION_MODULES:
-        tree = ast.parse((PACKAGE / f"{module}.py").read_text(encoding="utf-8"))
-        names = {node.name for node in tree.body if isinstance(node, ast.ClassDef)}
-        errors: set[str] = set()
-        for node in tree.body:
-            if not isinstance(node, ast.ClassDef) or not node.bases:
-                continue
-            base = ast.unparse(node.bases[0])
-            if base != "Exception" and base not in errors:
-                continue
-            errors.add(node.name)
-            doc = _summary(node)
-            if node.name in FSM_ACTIONS:
-                doc += " Internal: handled by the FSM, never raised to callers."
-            entries.append(
-                Entry(
-                    f"textfsm2.{module}.{node.name}",
-                    f"{module}.{base}" if base in names else base,
-                    doc,
-                ),
-            )
+    for node in classes:
+        base = ast.unparse(node.bases[0])
+        if base != "Exception" and base not in errors:
+            continue
+        errors.add(node.name)
+        doc = _summary(node)
+        if node.name in FSM_ACTIONS:
+            doc += " Internal: handled by the FSM, never raised to callers."
+        detail = f"{module}.{base}" if base in names else base
+        entries.append(Entry(f"textfsm2.{module}.{node.name}", detail, doc))
     return entries
 
 
