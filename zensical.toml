@@ -168,8 +168,9 @@ results and the same exceptions, with a Rust core that parses much faster.
   next to `textfsm`, not over it.
 - For libraries that `import textfsm` themselves (ntc-templates, netmiko), call
   `textfsm2.alias_textfsm()` once at startup, before anything imports textfsm.
-- It follows textfsm's main branch, except google/textfsm#151, where it keeps
-  textfsm 2.1.1's behaviour unless `TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=1`.
+- It follows textfsm 2.1.2 and textfsm's main branch;
+  `TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=0` gives textfsm 2.1.1's behaviour
+  for google/textfsm#151.
 - Template syntax is TextFSM's own: TextFSM2 adds no syntax of its own.
 """
 
@@ -182,7 +183,7 @@ results and the same exceptions, with a Rust core that parses much faster.
 "How-to guides" = [
   { "how-to/index.md" = "The how-to guides" },
   { "how-to/migration.md" = "Switch from textfsm, including alias_textfsm() for ntc-templates and netmiko" },
-  { "how-to/configuration.md" = "Size the compiled-template cache, opt in to google/textfsm#151 behaviour, check templates in CI" },
+  { "how-to/configuration.md" = "Size the compiled-template cache, keep textfsm 2.1.1's google/textfsm#151 behaviour, check templates in CI" },
   { "how-to/contribute.md" = "Set up a checkout, run the tests and benchmarks, write docs and open a pull request" },
 ]
 "Reference" = [

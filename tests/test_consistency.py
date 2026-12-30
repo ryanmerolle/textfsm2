@@ -150,6 +150,11 @@ SMALL = [
         ),
         "café ١\x1fnaïve\na 1\xa0plain\n",
     ),
+    # google/textfsm#154: an even number of backslashes before the closing
+    # parenthesis is an escaped backslash; an odd number escapes the ')'.
+    ("Value A (\\w+\\\\)\n\nStart\n  ^${A} -> Record\n", "ab\\\nc\n"),
+    ("Value A (\\w+\\\\\\\\)\n\nStart\n  ^${A} -> Record\n", "ab\\\\\n"),
+    ("Value A (\\w+\\\\\\)\n\nStart\n  ^${A} -> Record\n", "ab\n"),
 ]
 
 

@@ -260,7 +260,7 @@ def prepare(version: str, base_ref: str | None, *, rounds: int, enforce_gate: bo
     return [result, result.with_suffix(".md")]
 
 
-def main(argv: list[str] | None = None) -> None:
+def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("version", help="new version, e.g. 0.2.0")
     ap.add_argument(
@@ -279,14 +279,15 @@ def main(argv: list[str] | None = None) -> None:
         action="store_true",
         help="skip the clean-tree and branch checks (for trying it out)",
     )
-    args = ap.parse_args(argv)
+    return ap.parse_args(argv)
 
-    version = args.version.removeprefix("v")
+
+def _validate_preconditions(version: str, *, allow_dirty: bool) -> None:
     if not VERSION_RE.match(version):
         _fail(f"{version!r} is not a version like 1.2.3 or 1.2.3rc1")
     if _git("tag", "--list", f"v{version}"):
         _fail(f"tag v{version} already exists")
-    if not args.allow_dirty:
+    if not allow_dirty:
         # Also catches submodules checked out at another commit than the pin.
         if _git("status", "--porcelain", "--untracked-files=no"):
             _fail("the working tree has uncommitted changes")
@@ -296,14 +297,19 @@ def main(argv: list[str] | None = None) -> None:
         _fail("needs the ntc-templates submodule: run `make refs`")
     unreleased_section(CHANGELOG.read_text(encoding="utf-8"))  # fail fast
 
-    base_ref = args.base or previous_tag()
-    print(f"Preparing v{version} (compared with {base_ref or 'nothing'})")
+
+def _prepare_with_rollback(
+    version: str,
+    base_ref: str | None,
+    *,
+    rounds: int,
+    enforce_gate: bool,
+) -> list[Path]:
     # Never leave main half-released: restore every edited file on failure.
     snapshot = {path: path.read_bytes() for path in TOUCHED_FILES if path.is_file()}
     results_before = set(gate.RESULTS.glob("*"))
-    new_files: list[Path] = []
     try:
-        new_files = prepare(version, base_ref, rounds=args.rounds, enforce_gate=not args.no_gate)
+        return prepare(version, base_ref, rounds=rounds, enforce_gate=enforce_gate)
     except BaseException:
         for path, data in snapshot.items():
             path.write_bytes(data)
@@ -314,6 +320,21 @@ def main(argv: list[str] | None = None) -> None:
             file=sys.stderr,
         )
         raise
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = _parse_args(argv)
+    version = args.version.removeprefix("v")
+    _validate_preconditions(version, allow_dirty=args.allow_dirty)
+
+    base_ref = args.base or previous_tag()
+    print(f"Preparing v{version} (compared with {base_ref or 'nothing'})")
+    new_files = _prepare_with_rollback(
+        version,
+        base_ref,
+        rounds=args.rounds,
+        enforce_gate=not args.no_gate,
+    )
 
     if args.allow_dirty:
         print("\n--allow-dirty: left the changes uncommitted.")

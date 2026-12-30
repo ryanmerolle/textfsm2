@@ -6,7 +6,8 @@ Rust core asks first: can this change what a template returns or raises?
 ## The contract
 
 - Results, exception types and exception messages match google/textfsm
-  (main, except #151, which defaults to 2.1.1 behaviour).
+  (main, which includes the 2.1.2 release; #151 can be switched back to
+  2.1.1's behaviour with `TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=0`).
 - Regex semantics match CPython `re` on the Python version running, including
   version-specific behaviour (for example, `\B` matches the empty string only
   from Python 3.14; `engine.rs` reads that at import).

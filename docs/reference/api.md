@@ -67,6 +67,6 @@ build:
 
 | Variable | Default | Effect |
 |---|---|---|
-| `TEXTFSM_SKIP_NONPARTICIPATING_GROUPS` | off | Opt in to `google/textfsm#151` behaviour when truthy |
+| `TEXTFSM_SKIP_NONPARTICIPATING_GROUPS` | on | `google/textfsm#151` as in textfsm 2.1.2; `0`, `false`, `no` or `off` gives textfsm 2.1.1's behaviour |
 | `TEXTFSM_CACHE_SIZE` | `128` | Max compiled templates cached in memory (`0` disables; `< 0` raises `ValueError`) |
 | `TEXTFSM_SCRATCH_POOL` | `1` | Warm search-buffer sets per template (`0` frees after parse; `< 0` raises `ValueError`) |

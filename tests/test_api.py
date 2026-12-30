@@ -560,19 +560,24 @@ def test_validate_fast_parity_with_cpython():
 
 
 def test_issue_151_behaviour_switch(monkeypatch):
-    """The two #151 tests from google/textfsm pass with the switch on."""
+    """The two #151 tests from google/textfsm pass by default, fail when off."""
     textfsm2.alias_textfsm()
     from upstream_textfsm import textfsm_test  # pylint: disable=import-outside-toplevel
 
+    def run():
+        suite = unittest.TestSuite(
+            [
+                textfsm_test.UnitTestFSM("testAlternationWithoutValueGroup"),
+                textfsm_test.UnitTestFSM("testFilldownAlternationWithoutValueGroup"),
+            ],
+        )
+        return unittest.TextTestRunner(stream=io.StringIO()).run(suite)
+
     monkeypatch.setattr(textfsm.TextFSM, "SKIP_NONPARTICIPATING_GROUPS", True)
-    suite = unittest.TestSuite(
-        [
-            textfsm_test.UnitTestFSM("testAlternationWithoutValueGroup"),
-            textfsm_test.UnitTestFSM("testFilldownAlternationWithoutValueGroup"),
-        ],
-    )
-    result = unittest.TextTestRunner(stream=io.StringIO()).run(suite)
+    result = run()
     assert result.wasSuccessful(), result.failures
+    monkeypatch.setattr(textfsm.TextFSM, "SKIP_NONPARTICIPATING_GROUPS", False)
+    assert len(run().failures) == 2
 
 
 def test_cli(tmp_path):
@@ -713,3 +718,49 @@ def test_rewrite_readme_urls():
     assert "[web](https://example.com)" in out
     assert "[mail](mailto:a@b.c)" in out
     assert "[sec](#install)" in out
+
+
+def test_extend_by_key_matches_list_values_and_keeps_first_match() -> None:
+    """google/textfsm#161: extend() indexes the other table by key.
+
+    List values (as List Values produce) still match by content, the first
+    matching row of the other table wins, and rows without a match keep the
+    new column's default, as with upstream's former row-by-row scan.
+    """
+    base = texttable.TextTable()
+    base.header = ("Port", "Vlans")
+    base.Append(("eth0", ["10", "20"]))
+    base.Append(("eth1", ["30"]))
+    base.Append(("eth2", []))
+
+    other = texttable.TextTable()
+    other.header = ("Port", "Vlans", "Speed")
+    other.Append(("eth0", ["10", "20"], "10G"))
+    other.Append(("eth0", ["10", "20"], "1G"))  # duplicate key: ignored
+    other.Append(("eth1", ["31"], "25G"))  # Vlans differ: no match
+
+    base.extend(other, keys=("Port", "Vlans"))
+    assert [row["Speed"] for row in base] == ["10G", "", ""]
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [(None, True), ("", True), ("1", True), ("0", False), ("off", False), ("False", False)],
+)
+def test_issue_151_default_and_environment(value: str | None, expected: bool) -> None:
+    """textfsm2 follows textfsm 2.1.2 for #151 unless the variable turns it off."""
+    env = {k: v for k, v in os.environ.items() if k != "TEXTFSM_SKIP_NONPARTICIPATING_GROUPS"}
+    if value is not None:
+        env["TEXTFSM_SKIP_NONPARTICIPATING_GROUPS"] = value
+    out = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import textfsm2; print(textfsm2.TextFSM.SKIP_NONPARTICIPATING_GROUPS)",
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert out.stdout.strip() == str(expected)

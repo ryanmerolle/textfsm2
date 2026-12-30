@@ -133,9 +133,9 @@ try:
                 ch += read_tty.read(2)
         finally:
             termios.tcsetattr(fd, termios.TCSADRAIN, old)
-            # As upstream: never equal (a str and a file), so this also closes
-            # sys.stdin when it was the fallback. Kept for identical behaviour.
-            if sys.stdin != "_tty":
+            # google/textfsm#180: close the /dev/tty we opened, never the
+            # sys.stdin fallback.
+            if read_tty is not sys.stdin:
                 read_tty.close()
         return ch
 
@@ -146,10 +146,12 @@ except (ImportError, ModuleNotFoundError):
 
     def _MSGetChar() -> str:
         """Read a single character (or escape sequence) from the Windows console."""
-        ch = msvcrt.getch()  # type: ignore
+        # google/textfsm#163: getwch() returns str, as _GetChar promises;
+        # getch() returned bytes, which the pager never matched.
+        ch = msvcrt.getwch()  # type: ignore
         # Also support arrow key shortcuts (escape + 2 chars)
         if ord(ch) == 27:
-            ch += msvcrt.getch()  # type: ignore
+            ch += msvcrt.getwch()  # type: ignore
         return ch
 
     _GetChar = _MSGetChar  # ty: ignore[invalid-assignment]
@@ -221,6 +223,36 @@ def EncloseAnsiText(text: str) -> str:
     return sgr_re.sub(lambda x: ANSI_START + x.group(1) + ANSI_END, text)
 
 
+def _SplitWithSgr(text_line: str, width: int) -> tuple[str, str]:
+    """Tokenise the line so that the sgr sequences can be omitted."""
+    token_list = sgr_re.split(text_line)
+    text_line_list = []
+    line_length = 0
+    for index, token in enumerate(token_list):
+        # Skip null tokens.
+        if not token:
+            continue
+
+        if sgr_re.match(token):
+            # Add sgr escape sequences without splitting or counting length.
+            text_line_list.append(token)
+            text_line = "".join(token_list[index + 1 :])
+        elif line_length + len(token) <= width:
+            # Token fits in line and we count it towards overall length.
+            text_line_list.append(token)
+            line_length += len(token)
+            text_line = "".join(token_list[index + 1 :])
+        else:
+            # Line splits part way through this token.
+            # So split the token, form a new line and carry the remainder.
+            text_line_list.append(token[: width - line_length])
+            text_line = token[width - line_length :]
+            text_line += "".join(token_list[index + 1 :])
+            break
+
+    return ("".join(text_line_list), text_line)
+
+
 def LineWrap(text: str, omit_sgr: bool = False) -> str:
     """Break line to fit screen width, factoring in ANSI/SGR escape sequences.
 
@@ -231,37 +263,6 @@ def LineWrap(text: str, omit_sgr: bool = False) -> str:
     Returns:
       Text with additional line wraps inserted for lines grater than the width.
     """
-
-    def _SplitWithSgr(text_line: str, width: int) -> tuple[str, str]:
-        """Tokenise the line so that the sgr sequences can be omitted."""
-        token_list = sgr_re.split(text_line)
-        text_line_list = []
-        line_length = 0
-        for index, token in enumerate(token_list):
-            # Skip null tokens.
-            if not token:
-                continue
-
-            if sgr_re.match(token):
-                # Add sgr escape sequences without splitting or counting length.
-                text_line_list.append(token)
-                text_line = "".join(token_list[index + 1 :])
-            else:
-                if line_length + len(token) <= width:
-                    # Token fits in line and we count it towards overall length.
-                    text_line_list.append(token)
-                    line_length += len(token)
-                    text_line = "".join(token_list[index + 1 :])
-                else:
-                    # Line splits part way through this token.
-                    # So split the token, form a new line and carry the remainder.
-                    text_line_list.append(token[: width - line_length])
-                    text_line = token[width - line_length :]
-                    text_line += "".join(token_list[index + 1 :])
-                    break
-
-        return ("".join(text_line_list), text_line)
-
     # We don't use textwrap library here as it insists on removing
     # trailing/leading whitespace (pre 2.6).
     (term_width, _) = shutil.get_terminal_size()
@@ -400,7 +401,9 @@ class Pager:
             if self._delay:
                 time.sleep(self._delay)
 
-        return (end, end / len(text_list) * 100, total_length)
+        # google/textfsm#162: empty text is 100% shown, not a ZeroDivisionError.
+        percent = end / total_length * 100 if total_length else 100.0
+        return (end, percent, total_length)
 
     def _WriteOut(self, text: str) -> None:
         """Write text to stdout."""

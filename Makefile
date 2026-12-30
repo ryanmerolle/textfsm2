@@ -56,8 +56,8 @@ test-all: ## Run the project test suite including slow cases
 	$(UV_RUN) pytest -m '' $(ARGS)
 
 .PHONY: test-151
-test-151: ## Run the upstream textfsm suite with google/textfsm#151 behaviour
-	TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=1 $(UV_RUN) pytest -q tests/upstream_textfsm $(ARGS)
+test-151: ## Run the upstream textfsm suite with textfsm 2.1.1's google/textfsm#151 behaviour
+	TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=0 $(UV_RUN) pytest -q tests/upstream_textfsm $(ARGS)
 
 FT_ENV := .bench/venv-ft
 FT_PYTHON := $(shell cat .python-version)t
@@ -79,21 +79,23 @@ fuzz: ## Run a longer regex-translation fuzz (SEEDS=400)
 # pytest with `import textfsm` redirected to textfsm2, for suites written
 # against textfsm. Run from a submodule directory, hence the absolute path.
 ALIASED_PYTEST := $(CURDIR)/$(PY) -c "import textfsm2, pytest, sys; textfsm2.alias_textfsm(); sys.exit(pytest.main(sys.argv[1:]))"
-# textfsm's tests for google/textfsm#151, which textfsm2 does not follow by
-# default (docs/explanation/compatibility.md). The default-mode run leaves
-# them out; the opt-in run includes them and they must pass. Default-mode
-# behaviour is checked by tests/upstream_textfsm (strict xfail) and
-# upstream/repros/issue_151_nonparticipating_group.py. The IDs are relative
-# to the repository root: pytest takes its rootdir from our pyproject.toml.
+# textfsm's tests for google/textfsm#151 (textfsm 2.1.2), which textfsm2
+# follows by default (docs/explanation/compatibility.md). The default run
+# includes them; the TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=0 run (textfsm
+# 2.1.1's behaviour) leaves them out, and tests/upstream_textfsm (strict
+# xfail) and upstream/repros/issue_151_nonparticipating_group.py check that
+# mode. The IDs are relative to the repository root: pytest takes its rootdir
+# from our pyproject.toml.
 ISSUE_151_TESTS := \
 	reference/textfsm/tests/textfsm_test.py::UnitTestFSM::testAlternationWithoutValueGroup \
 	reference/textfsm/tests/textfsm_test.py::UnitTestFSM::testFilldownAlternationWithoutValueGroup
 
 .PHONY: reference
 reference: refs ## Run the textfsm and ntc-templates reference suites
-	cd reference/textfsm && $(ALIASED_PYTEST) -q --import-mode=importlib tests $(addprefix --deselect ,$(ISSUE_151_TESTS))
-	cd reference/textfsm && TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=1 $(ALIASED_PYTEST) -q --import-mode=importlib tests
-	cd reference/ntc-templates && $(ALIASED_PYTEST) -q tests
+	cd reference/textfsm && $(ALIASED_PYTEST) -q --import-mode=importlib tests
+	cd reference/textfsm && TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=0 $(ALIASED_PYTEST) -q --import-mode=importlib tests $(addprefix --deselect ,$(ISSUE_151_TESTS))
+	@# ntc-templates' reference data expects textfsm 2.1.1's #151 behaviour.
+	cd reference/ntc-templates && TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=0 $(ALIASED_PYTEST) -q tests
 
 .PHONY: differential
 differential: refs ## Differential test against the reference implementation (one worker per CPU)
@@ -102,7 +104,7 @@ differential: refs ## Differential test against the reference implementation (on
 		--inputs reference/ntc-templates/tests --jobs 0 $(ARGS)
 
 .PHONY: upstream
-upstream: refs ## Run the upstream repros against textfsm 2.1.1, main and textfsm2 (upstream/)
+upstream: refs ## Run the upstream repros against textfsm 2.1.1, 2.1.2, main and textfsm2 (upstream/)
 	$(UV_RUN) python upstream/run.py
 
 .PHONY: coverage

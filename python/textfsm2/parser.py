@@ -362,12 +362,10 @@ class TextFSMValue:
                 f"Invalid Value name '{self.name}' or name too long.",
             )
 
-        if (
-            not self.regex
-            or self.regex[0] != "("
-            or self.regex[-1] != ")"
-            or self.regex[-2] == "\\"
-        ):
+        # google/textfsm#154: an odd number of backslashes before the final ')'
+        # means it is escaped; an even number (e.g. `(boo\\)`) is allowed.
+        backslashes = len(self.regex[:-1]) - len(self.regex[:-1].rstrip("\\"))
+        if not self.regex or self.regex[0] != "(" or self.regex[-1] != ")" or backslashes % 2:
             raise TextFSMTemplateError(
                 f"Value '{self.regex}' must be contained within a '()' pair.",
             )
@@ -585,8 +583,11 @@ class TextFSMRule:
         if not match_action:
             return
 
+        self._ParseAction(line, match_action.group("action"))
+
+    def _ParseAction(self, line: str, action: str) -> None:
+        """Parse and validate the '->' action clause of a rule."""
         # Attempt to match line.record, record-only, or implicit-default action.
-        action = match_action.group("action")
         action_re = (
             self.ACTION_RE.match(action)
             or self.ACTION2_RE.match(action)
@@ -597,17 +598,18 @@ class TextFSMRule:
                 f"Badly formatted rule '{line}'. Line: {self.line_num}.",
             )
 
-        # We have an Line operator.
-        if "ln_op" in action_re.groupdict() and action_re.group("ln_op"):
-            self.line_op = action_re.group("ln_op")
+        groups = action_re.groupdict()
+        # We have a Line operator.
+        if groups.get("ln_op"):
+            self.line_op = groups["ln_op"]
 
         # We have a record operator.
-        if "rec_op" in action_re.groupdict() and action_re.group("rec_op"):
-            self.record_op = action_re.group("rec_op")
+        if groups.get("rec_op"):
+            self.record_op = groups["rec_op"]
 
         # A new state was specified.
-        if "new_state" in action_re.groupdict() and action_re.group("new_state"):
-            self.new_state = action_re.group("new_state")
+        if groups.get("new_state"):
+            self.new_state = groups["new_state"]
 
         # Only 'Next' (or implicit 'Next') line operator can have a new_state.
         # But we allow error to have one as a warning message so we are left
@@ -680,16 +682,16 @@ class TextFSM:
     _DEFAULT_OPTIONS = TextFSMOptions
 
     # When a rule matches through an alternation branch that does not contain a
-    # Value's named group, TextFSM 2.1.1 (the released version, which
-    # ntc-templates and its users rely on) assigns None to that Value. textfsm's
-    # development branch (google/textfsm#151) leaves the Value unchanged
-    # instead. False (the default) keeps the 2.1.1 behaviour; set this to True,
-    # on the class, a subclass or an instance, or set the environment variable
-    # TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=1, to opt in to the new behaviour.
+    # Value's named group, TextFSM 2.1.2 (google/textfsm#151) leaves the Value
+    # unchanged; TextFSM 2.1.1 assigned None to it, and ntc-templates'
+    # reference data still expects that. True (the default) follows 2.1.2; set
+    # this to False, on the class, a subclass or an instance, or set the
+    # environment variable TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=0, to get
+    # 2.1.1's results. Unset or empty means the default.
     SKIP_NONPARTICIPATING_GROUPS = _os.environ.get(
         "TEXTFSM_SKIP_NONPARTICIPATING_GROUPS",
         "",
-    ).lower() not in ("", "0", "false", "no", "off")
+    ).lower() not in ("0", "false", "no", "off")
 
     # Attributes built on first access when the template was compiled natively.
     _LAZY_ATTRS = frozenset(
@@ -870,48 +872,41 @@ class TextFSM:
             return None
         if len(values) != len(values_snap) or len(states) != len(rules_snap):
             return None
-        for a, (b, name, regex, opts, compiled) in zip(values, values_snap):
-            if (
-                a is not b
-                or a.name != name
-                or a.regex != regex
-                or len(a.options) != len(opts)
-                or getattr(a, "compiled_regex", None) is not compiled
-            ):
-                return None
-            for opt_a, opt_b in zip(a.options, opts):
-                if opt_a is not opt_b:
-                    return None
-        for name, rule_list, rules in rules_snap:
-            if states.get(name) is not rule_list or len(rule_list) != len(rules):
-                return None
-            for a, (
-                b,
-                regex,
-                regex_obj,
-                line_op,
-                record_op,
-                new_state,
-                line_num,
-            ) in zip(
-                rule_list,
-                rules,
-            ):
-                if (
-                    a is not b
-                    or a.regex != regex
-                    or regex_obj is None
-                    or a.regex_obj is not regex_obj
-                    or regex_obj.__dict__.get("pattern") != regex
-                    or ("regex" in regex_obj.__dict__ and regex_obj.regex.pattern != regex)
-                    or a.line_op != line_op
-                    or a.record_op != record_op
-                    or a.new_state != new_state
-                    or a.line_num != line_num
-                ):
-                    return None
+        if not _ValuesMatchSnapshot(values, values_snap):
+            return None
+        if not _StatesMatchSnapshot(states, rules_snap):
+            return None
         cur = d.get("_cur_state")
         return next((i for i, rule_list in enumerate(state_lists) if rule_list is cur), None)
+
+    def _NativeParseMaterialized(
+        self,
+        m: _core.Machine,
+        text: str,
+        eof: bool,
+        skip: bool,
+        result: list[list[Any]],
+    ) -> bool:
+        """Run ParseText natively when the Python object model has been materialised."""
+        if self._lazy is not None:
+            # Some lazy attribute was assigned directly: build the rest.
+            self._Materialize()
+        index = self._NativeStateIndex()
+        if index is None or type(self._cur_state_name) is not str:
+            return False
+        values = self.values
+        slots = self._native[5]
+        state = _CollectMachineState(values, slots)
+        if state is None or not m.import_state(index, self._cur_state_name, state):
+            return False
+        try:
+            return m.run(text, eof, skip, result)
+        except _core.FSMError as exc:
+            raise TextFSMError(str(exc)) from None
+        finally:
+            _ExportMachineState(m, values, slots)
+            self._cur_state = self._native[4][m.state_index]
+            self._cur_state_name = m.state_name
 
     def _NativeParseText(self, text: str | None, eof: bool) -> bool:
         """Runs ParseText in the Rust core; False if it cannot be used."""
@@ -936,40 +931,7 @@ class TextFSM:
             finally:
                 self._cur_state_name = m.state_name
 
-        if self._lazy is not None:
-            # Some lazy attribute was assigned directly: build the rest.
-            self._Materialize()
-        index = self._NativeStateIndex()
-        if index is None or type(self._cur_state_name) is not str:
-            return False
-        values = self.values
-        slots = self._native[5]
-        state = []
-        for value, (filldown, listopt) in zip(values, slots):
-            try:
-                mem = (
-                    cast("TextFSMOptions.Filldown", value.options[filldown])._myvar
-                    if filldown is not None
-                    else None
-                )
-                acc = (
-                    cast("TextFSMOptions.List", value.options[listopt])._value
-                    if listopt is not None
-                    else []
-                )
-            except (AttributeError, IndexError):
-                return False
-            state.append((value.value, mem, acc))
-        if not m.import_state(index, self._cur_state_name, state):
-            return False
-        try:
-            return m.run(text, eof, skip, result)
-        except _core.FSMError as exc:
-            raise TextFSMError(str(exc)) from None
-        finally:
-            _ExportMachineState(m, values, slots)
-            self._cur_state = self._native[4][m.state_index]
-            self._cur_state_name = m.state_name
+        return self._NativeParseMaterialized(m, text, eof, skip, result)
 
     def __str__(self) -> str:
         """Returns the FSM template, mimicing the input file."""
@@ -1075,6 +1037,35 @@ class TextFSM:
         # Validate destination states.
         self._ValidateFSM()
 
+    def _ParseValueLine(self, line: str) -> None:
+        """Parse, validate, and register a single 'Value ' declaration line."""
+        try:
+            value = TextFSMValue(
+                fsm=self,
+                max_name_len=self.MAX_NAME_LEN,
+                options_class=self._options_cls,
+            )
+            value.Parse(line)
+        except TextFSMTemplateError as exc:
+            raise TextFSMTemplateError(
+                f"{exc} Line {self._line_num}.",
+            ) from exc
+
+        if value.name in self.header:
+            raise TextFSMTemplateError(
+                f"Duplicate declarations for Value '{value.name}'. Line: {self._line_num}.",
+            )
+
+        try:
+            self._ValidateOptions(value)
+        except TextFSMTemplateError as exc:
+            raise TextFSMTemplateError(
+                f"{exc} Line {self._line_num}.",
+            ) from exc
+
+        self.values.append(value)
+        self.value_map[value.name] = value.template
+
     def _ParseFSMVariables(self, template: Iterable[str]) -> None:
         """Extracts Variables from start of template file.
 
@@ -1104,32 +1095,7 @@ class TextFSM:
                 continue
 
             if line.startswith("Value "):
-                try:
-                    value = TextFSMValue(
-                        fsm=self,
-                        max_name_len=self.MAX_NAME_LEN,
-                        options_class=self._options_cls,
-                    )
-                    value.Parse(line)
-                except TextFSMTemplateError as exc:
-                    raise TextFSMTemplateError(
-                        f"{exc} Line {self._line_num}.",
-                    ) from exc
-
-                if value.name in self.header:
-                    raise TextFSMTemplateError(
-                        f"Duplicate declarations for Value '{value.name}'. Line: {self._line_num}.",
-                    )
-
-                try:
-                    self._ValidateOptions(value)
-                except TextFSMTemplateError as exc:
-                    raise TextFSMTemplateError(
-                        f"{exc} Line {self._line_num}.",
-                    ) from exc
-
-                self.values.append(value)
-                self.value_map[value.name] = value.template
+                self._ParseValueLine(line)
             # The line has text but without the 'Value ' prefix.
             elif not self.values:
                 raise TextFSMTemplateError("No Value definitions found.")
@@ -1141,6 +1107,60 @@ class TextFSM:
     def _ValidateOptions(self, value: TextFSMValue) -> None:
         """Checks that combination of Options is valid."""
         # Always passes in base class.
+
+    def _ParseStateHeader(self, template: Iterable[str]) -> str:
+        """Read and register the next state name from ``template``."""
+        for line in template:
+            self._line_num += 1
+            line = line.rstrip()
+            if not isinstance(line, str):
+                line = line.decode("utf-8")
+            # First line is state definition
+            if not line or self.comment_regex.match(line):
+                continue
+            # Ensure statename has valid syntax and is not a reserved word.
+            if (
+                not self.state_name_re.match(line)
+                or len(line) > self.MAX_NAME_LEN
+                or line in TextFSMRule.LINE_OP
+                or line in TextFSMRule.RECORD_OP
+            ):
+                raise TextFSMTemplateError(
+                    f"Invalid state name: '{line}'. Line: {self._line_num}",
+                )
+
+            if line in self.states:
+                raise TextFSMTemplateError(
+                    f"Duplicate state name: '{line}'. Line: {self._line_num}",
+                )
+            self.states[line] = []
+            self.state_list.append(line)
+            return line
+        return ""
+
+    def _ParseStateRules(self, template: Iterable[str], state_name: str) -> None:
+        """Read and append all rules belonging to ``state_name``."""
+        for line in template:
+            self._line_num += 1
+            line = line.rstrip()
+
+            # Finish rules processing on blank line.
+            if not line:
+                break
+            if not isinstance(line, str):
+                line = line.decode("utf-8")
+            if self.comment_regex.match(line):
+                continue
+
+            # A rule within a state, starts with 1 or 2 spaces, or a tab.
+            if not line.startswith((" ^", "  ^", "\t^")):
+                raise TextFSMTemplateError(
+                    f"Missing white space or carat ('^') before rule. Line: {self._line_num}",
+                )
+
+            self.states[state_name].append(
+                TextFSMRule(line, self._line_num, self.value_map),
+            )
 
     def _ParseFSMState(self, template: Iterable[str] | None) -> str | None:
         """Extracts State and associated Rules from body of template file.
@@ -1166,59 +1186,25 @@ class TextFSM:
         if not template:
             return None
 
-        state_name = ""
         # Strip off extra white space lines (including comments).
-        for line in template:
-            self._line_num += 1
-            line = line.rstrip()
-            if not isinstance(line, str):
-                line = line.decode("utf-8")
-            # First line is state definition
-            if line and not self.comment_regex.match(line):
-                # Ensure statename has valid syntax and is not a reserved word.
-                if (
-                    not self.state_name_re.match(line)
-                    or len(line) > self.MAX_NAME_LEN
-                    or line in TextFSMRule.LINE_OP
-                    or line in TextFSMRule.RECORD_OP
-                ):
-                    raise TextFSMTemplateError(
-                        f"Invalid state name: '{line}'. Line: {self._line_num}",
-                    )
-
-                state_name = line
-                if state_name in self.states:
-                    raise TextFSMTemplateError(
-                        f"Duplicate state name: '{state_name}'. Line: {self._line_num}",
-                    )
-                self.states[state_name] = []
-                self.state_list.append(state_name)
-                break
+        state_name = self._ParseStateHeader(template)
 
         # Parse each rule in the state.
-        for line in template:
-            self._line_num += 1
-            line = line.rstrip()
-
-            # Finish rules processing on blank line.
-            if not line:
-                break
-            if not isinstance(line, str):
-                line = line.decode("utf-8")
-            if self.comment_regex.match(line):
-                continue
-
-            # A rule within a state, starts with 1 or 2 spaces, or a tab.
-            if not line.startswith((" ^", "  ^", "\t^")):
-                raise TextFSMTemplateError(
-                    f"Missing white space or carat ('^') before rule. Line: {self._line_num}",
-                )
-
-            self.states[state_name].append(
-                TextFSMRule(line, self._line_num, self.value_map),
-            )
+        self._ParseStateRules(template, state_name)
 
         return state_name
+
+    def _ValidateStateRules(self, state: str) -> None:
+        """Verify that every jump destination in ``state`` exists."""
+        for rule in self.states[state]:
+            if rule.line_op == "Error":
+                continue
+            if not rule.new_state or rule.new_state in ("End", "EOF"):
+                continue
+            if rule.new_state not in self.states:
+                raise TextFSMTemplateError(
+                    f"State '{rule.new_state}' not found, referenced in state '{state}'",
+                )
 
     def _ValidateFSM(self) -> bool:
         """Checks state names and destinations for validity.
@@ -1253,17 +1239,7 @@ class TextFSM:
 
         # Ensure jump states are all valid.
         for state in self.states:
-            for rule in self.states[state]:
-                if rule.line_op == "Error":
-                    continue
-
-                if not rule.new_state or rule.new_state in ("End", "EOF"):
-                    continue
-
-                if rule.new_state not in self.states:
-                    raise TextFSMTemplateError(
-                        f"State '{rule.new_state}' not found, referenced in state '{state}'",
-                    )
+            self._ValidateStateRules(state)
 
         return True
 
@@ -1338,6 +1314,13 @@ class TextFSM:
 
         return [dict(zip(self.header, row)) for row in result_lists]
 
+    def _AssignMatchedVars(self, matched: re.Match[str]) -> None:
+        """Assign all participating named groups from a rule match."""
+        for name, text in matched.groupdict().items():
+            if text is None and self.SKIP_NONPARTICIPATING_GROUPS:
+                continue  # Group not part of the matched branch.
+            self._AssignVar(matched, name)
+
     def _CheckLine(self, line: str) -> None:
         """Passes the line through each rule until a match is made.
 
@@ -1345,19 +1328,17 @@ class TextFSM:
           line: A string, the current input line.
         """
         for rule in self._cur_state:  # ty: ignore[not-iterable]
-            if matched := self._CheckRule(rule, line):
-                for name, text in matched.groupdict().items():
-                    if text is None and self.SKIP_NONPARTICIPATING_GROUPS:
-                        continue  # Group not part of the matched branch.
-                    self._AssignVar(matched, name)
+            if not (matched := self._CheckRule(rule, line)):
+                continue
+            self._AssignMatchedVars(matched)
 
-                if self._Operations(rule, line):
-                    # Not a Continue so check for state transition.
-                    if rule.new_state:
-                        if rule.new_state not in ("End", "EOF"):
-                            self._cur_state = self.states[rule.new_state]
-                        self._cur_state_name = rule.new_state
-                    break
+            if self._Operations(rule, line):
+                # Not a Continue so check for state transition.
+                if rule.new_state:
+                    if rule.new_state not in ("End", "EOF"):
+                        self._cur_state = self.states[rule.new_state]
+                    self._cur_state_name = rule.new_state
+                break
 
     def _CheckRule(self, rule: TextFSMRule, line: str) -> re.Match[str] | None:
         """Check a line against the given rule.
@@ -1534,6 +1515,83 @@ def _BuiltinValidOptions() -> frozenset[str]:
     valid = frozenset(TextFSMOptions.ValidOptions())
     _BUILTIN_VALID_OPTIONS = (snapshot, valid)
     return valid
+
+
+def _ValuesMatchSnapshot(
+    values: list[TextFSMValue],
+    values_snap: tuple[Any, ...],
+) -> bool:
+    """Return True if all Value objects still match the materialised snapshot."""
+    for a, (b, name, regex, opts, compiled) in zip(values, values_snap):
+        if (
+            a is not b
+            or a.name != name
+            or a.regex != regex
+            or len(a.options) != len(opts)
+            or getattr(a, "compiled_regex", None) is not compiled
+        ):
+            return False
+        if any(opt_a is not opt_b for opt_a, opt_b in zip(a.options, opts)):
+            return False
+    return True
+
+
+def _RuleMatchesSnapshot(rule: TextFSMRule, snap: tuple[Any, ...]) -> bool:
+    """Return True if a Rule and its regex_obj still match the snapshot."""
+    b, regex, regex_obj, line_op, record_op, new_state, line_num = snap
+    if (
+        rule is not b
+        or rule.regex != regex
+        or regex_obj is None
+        or rule.regex_obj is not regex_obj
+        or regex_obj.__dict__.get("pattern") != regex
+    ):
+        return False
+    if "regex" in regex_obj.__dict__ and regex_obj.regex.pattern != regex:
+        return False
+    return (
+        rule.line_op == line_op
+        and rule.record_op == record_op
+        and rule.new_state == new_state
+        and rule.line_num == line_num
+    )
+
+
+def _StatesMatchSnapshot(
+    states: dict[str, list[TextFSMRule]],
+    rules_snap: tuple[Any, ...],
+) -> bool:
+    """Return True if all states and their rules still match the snapshot."""
+    for name, rule_list, rules in rules_snap:
+        if states.get(name) is not rule_list or len(rule_list) != len(rules):
+            return False
+        if any(not _RuleMatchesSnapshot(a, snap) for a, snap in zip(rule_list, rules)):
+            return False
+    return True
+
+
+def _CollectMachineState(
+    values: list[TextFSMValue],
+    slots: list[tuple[int | None, int | None]],
+) -> list[tuple[Any, Any, Any]] | None:
+    """Collect (value, filldown_mem, list_acc) tuples from Python Value objects."""
+    state: list[tuple[Any, Any, Any]] = []
+    for value, (filldown, listopt) in zip(values, slots):
+        try:
+            mem = (
+                cast("TextFSMOptions.Filldown", value.options[filldown])._myvar
+                if filldown is not None
+                else None
+            )
+            acc = (
+                cast("TextFSMOptions.List", value.options[listopt])._value
+                if listopt is not None
+                else []
+            )
+        except (AttributeError, IndexError):
+            return None
+        state.append((value.value, mem, acc))
+    return state
 
 
 def _ExportMachineState(

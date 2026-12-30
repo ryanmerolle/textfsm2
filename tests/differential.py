@@ -8,7 +8,14 @@ state left behind.
 
 Usage:
   python tests/differential.py --ref PATH/TO/parser.py --templates DIR \
-      --inputs DIR [--skip-nonparticipating] [--cross N] [--seed S] [--jobs N]
+      --inputs DIR [--skip-nonparticipating | --keep-nonparticipating]
+      [--cross N] [--seed S] [--jobs N]
+
+google/textfsm#151: textfsm2 follows textfsm 2.1.2 by default (a Value whose
+group did not take part in the match is left unchanged).
+--skip-nonparticipating sets that explicitly; --keep-nonparticipating
+gives textfsm 2.1.1's behaviour (None is assigned), for comparing against
+2.1.1.
 
 Templates are checked independently, each with its own random inputs seeded
 from --seed and the template's name, so --jobs N (worker processes; 0 = one
@@ -116,20 +123,29 @@ def mutate_text(rng, text):
 def known_divergence(template):
     """Differences between textfsm 2.1.1 and its development branch.
 
-    textfsm2 follows the development branch's bug fixes (google/textfsm#149:
-    Value names containing a backslash are rejected with TextFSMTemplateError;
-    2.1.1 fed them to re.sub and raised re.error or built a mangled template).
+    textfsm2 follows the development branch's bug fixes, released in textfsm
+    2.1.2:
+
+    - google/textfsm#149: Value names containing a backslash are rejected with
+      TextFSMTemplateError; 2.1.1 fed them to re.sub and raised re.error or
+      built a mangled template.
+    - google/textfsm#154: a Value regex ending in an escaped backslash, such
+      as `(boo\\\\)`, is accepted; 2.1.1 saw the backslash before the closing
+      parenthesis and raised TextFSMTemplateError.
     """
     for line in template.split("\n"):
-        if line.startswith("Value "):
-            tokens = line.split(" ")
-            name = (
-                tokens[2]
-                if len(tokens) > 3 and not tokens[2].startswith("(")
-                else (tokens[1] if len(tokens) > 1 else "")
-            )
-            if "\\" in name:
-                return True
+        if not line.startswith("Value "):
+            continue
+        tokens = line.split(" ")
+        has_options = len(tokens) > 3 and not tokens[2].startswith("(")
+        name = tokens[2] if has_options else (tokens[1] if len(tokens) > 1 else "")
+        if "\\" in name:
+            return True
+        regex = " ".join(tokens[3:] if has_options else tokens[2:])
+        body = regex[:-1]
+        backslashes = len(body) - len(body.rstrip("\\"))
+        if regex.endswith(")") and backslashes and backslashes % 2 == 0:
+            return True
     return False
 
 
@@ -180,7 +196,9 @@ def _setup(args):
         ref=load_reference(args.ref),
         raws=raws,
         raw_text=raw_text,
-        skip=True if args.skip_nonparticipating else None,
+        skip=(
+            True if args.skip_nonparticipating else False if args.keep_nonparticipating else None
+        ),
     )
 
 
@@ -262,7 +280,9 @@ def main(argv=None):
     ap.add_argument("--ref", required=True)
     ap.add_argument("--templates", required=True)
     ap.add_argument("--inputs", required=True)
-    ap.add_argument("--skip-nonparticipating", action="store_true")
+    behaviour = ap.add_mutually_exclusive_group()
+    behaviour.add_argument("--skip-nonparticipating", action="store_true")
+    behaviour.add_argument("--keep-nonparticipating", action="store_true")
     ap.add_argument("--cross", type=int, default=3)
     ap.add_argument("--fuzz", type=int, default=2)
     ap.add_argument("--seed", type=int, default=0)

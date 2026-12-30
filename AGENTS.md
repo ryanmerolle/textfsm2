@@ -38,8 +38,8 @@ wall time, CPU time, peak memory, free-threaded vs standard, and coverage.
   performance goals on release builds (`scripts/bench/gate.py`; floors and
   the measurements behind them are documented there). CI runs it on the PR's perf
   results. `--record` keeps the run in `scripts/bench/results/`
-- `make upstream`: the upstream repros (`upstream/`), textfsm 2.1.1 vs main
-  vs textfsm2, for every case where upstream's versions disagree
+- `make upstream`: the upstream repros (`upstream/`), textfsm 2.1.1 and 2.1.2
+  vs main vs textfsm2, for every case where upstream's versions disagree
 - `make deny`: `cargo deny check` against `deny.toml` (advisories, licenses,
   duplicate crates); CI's `deny` job
 - `make sdist`: build the sdist and check its contents
@@ -86,10 +86,11 @@ wall time, CPU time, peak memory, free-threaded vs standard, and coverage.
 
 ## Invariants
 
-- Behaviour must stay identical to textfsm (main branch, except #151, which
-  defaults to 2.1.1). Anything the Rust core cannot reproduce exactly falls
-  back to CPython `re` or the Python code paths kept in `parser.py`. Never
-  trade exactness for speed.
+- Behaviour must stay identical to textfsm (main branch, which includes the
+  2.1.2 release; `TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=0` keeps 2.1.1's #151
+  behaviour, which ntc-templates' reference data expects). Anything the Rust
+  core cannot reproduce exactly falls back to CPython `re` or the Python code
+  paths kept in `parser.py`. Never trade exactness for speed.
 - Prove changes with the reference suites (README, "Reference suites") and
   `tests/differential.py`, not only the project tests.
 - `tests/upstream_textfsm/` is google/textfsm's test suite, vendored verbatim

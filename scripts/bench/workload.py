@@ -426,7 +426,7 @@ def run_measure(
     }
 
 
-def main(argv: list[str] | None = None) -> None:
+def _build_parser() -> argparse.ArgumentParser:
     doc = __doc__ or ""
     ap = argparse.ArgumentParser(description=doc.splitlines()[0])
     sub = ap.add_subparsers(dest="workload", required=True)
@@ -458,7 +458,40 @@ def main(argv: list[str] | None = None) -> None:
     )
     m.add_argument("--scale", type=float, default=1.0)
     ap.add_argument("--check", action="store_true", help="print a result summary")
-    args = ap.parse_args(argv)
+    return ap
+
+
+def _run_workload(textfsm: ModuleType, args: argparse.Namespace) -> int:
+    if args.workload == "oneshot":
+        return len(parse_once(textfsm, *load("ios_version")))
+    if args.workload == "parse":
+        template, text = load(args.case)
+        return sum(
+            len(parse_once(textfsm, template, text, dicts=args.dicts)) for _ in range(args.repeat)
+        )
+    if args.workload == "ntc":
+        from ntc_templates.parse import parse_output  # pylint: disable=import-outside-toplevel
+
+        cases = ntc_cases()
+        return sum(
+            len(parse_output(platform=plat, command=command, data=data))
+            for _ in range(args.passes)
+            for plat, command, data in cases
+        )
+    if args.workload == "threads":
+        template, text = load(args.case)
+        return _run_thread_batch(
+            textfsm,
+            template,
+            text,
+            num_threads=args.threads,
+            total=args.total,
+        )
+    return 0
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = _build_parser().parse_args(argv)
 
     if not (NTC / "pyproject.toml").is_file():
         sys.exit(f"needs the ntc-templates submodule at {NTC} (run `make refs`)")
@@ -479,29 +512,7 @@ def main(argv: list[str] | None = None) -> None:
         )
         return
 
-    rows = 0
-    if args.workload == "oneshot":
-        rows = len(parse_once(textfsm, *load("ios_version")))
-    elif args.workload == "parse":
-        template, text = load(args.case)
-        for _ in range(args.repeat):
-            rows += len(parse_once(textfsm, template, text, dicts=args.dicts))
-    elif args.workload == "ntc":
-        from ntc_templates.parse import parse_output  # pylint: disable=import-outside-toplevel
-
-        cases = ntc_cases()
-        for _ in range(args.passes):
-            for plat, command, data in cases:
-                rows += len(parse_output(platform=plat, command=command, data=data))
-    elif args.workload == "threads":
-        template, text = load(args.case)
-        rows = _run_thread_batch(
-            textfsm,
-            template,
-            text,
-            num_threads=args.threads,
-            total=args.total,
-        )
+    rows = _run_workload(textfsm, args)
 
     if args.check:
         impl = "textfsm2" if hasattr(textfsm, "_core") else "upstream"

@@ -107,6 +107,3 @@ testpaths = ["tests"]
 # Slow cases are deselected locally; run everything with `pytest -m ''`.
 addopts = ["-m", "not slow"]
 markers = ["slow: takes seconds because the Python reference path is slow"]
-
-[tool.complexipy]
-exclude = ["scripts/**", "tests/**"]

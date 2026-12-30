@@ -105,6 +105,7 @@ jobs:
             --seed "$SEED" --jobs 0
           .venv/bin/python -P tests/differential.py \
             --ref reference/textfsm-2.1.1/textfsm/parser.py \
+            --keep-nonparticipating \
             --allow-known \
             --templates reference/ntc-templates/ntc_templates/templates \
             --inputs reference/ntc-templates/tests \
