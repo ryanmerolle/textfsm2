@@ -7,7 +7,7 @@ unchanged.
 
 The fix was released in textfsm 2.1.2, and textfsm2 follows it by default.
 ntc-templates' reference data still expects 2.1.1's results (28 tests of
-ntc-templates 9.4.0), so TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=0 (or
+ntc-templates 9.4.1), so TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=0 (or
 TextFSM.SKIP_NONPARTICIPATING_GROUPS = False) keeps 2.1.1's behaviour
 (docs/explanation/compatibility.md).
 """

@@ -18,7 +18,7 @@ as a standalone repro, so the choice is visible, checked and reproducible.
 
 textfsm2 follows main in every case. For #151, released in 2.1.2, it keeps a
 switch back to 2.1.1's behaviour, because ntc-templates' reference data still
-expects it (28 tests of ntc-templates 9.4.0). The user-facing explanation is
+expects it (28 tests of ntc-templates 9.4.1). The user-facing explanation is
 [docs/explanation/compatibility.md](../docs/explanation/compatibility.md).
 
 Three fixes on main have no repro, because a short script on Linux cannot
