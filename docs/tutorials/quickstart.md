@@ -89,15 +89,12 @@ You can inspect or validate any template directly from the shell without writing
 Python:
 
 ```sh
-# Using uv (no install needed)
-uvx textfsm2 interfaces.textfsm interfaces.txt
-
-# Inside a uv project environment
 uv run textfsm2 interfaces.textfsm interfaces.txt
-
-# Directly if installed in the active environment
-textfsm2 interfaces.textfsm interfaces.txt
 ```
+
+Outside a project, `uvx textfsm2` runs it without installing anything. See
+[API, CLI, and environment](../reference/api.md#command-line-interface-textfsm2)
+for every way to run it.
 
 Pass a third file path containing the expected `FSM Table:` output to exit with
 status `1` on mismatch.

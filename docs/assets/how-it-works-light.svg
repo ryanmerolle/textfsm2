@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 508" width="640" height="508" role="img" aria-labelledby="title desc">
+  <title id="title">How TextFSM2 splits work between Python and Rust</title>
+  <desc id="desc">Creating a TextFSM object compiles the template in Rust. ParseText runs in Rust with the GIL released and returns the rows. Values and states are built from the Rust program on first access. Work that depends on Python code falls back to the Python parser in parser.py.</desc>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: #0f172a; }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 15px; font-weight: 600; }
+    .head { font-size: 17px; font-weight: 700; }
+    .sub { font-size: 14px; fill: #475569; }
+    .card { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.25; }
+    .rust { fill: #eff6ff; stroke: #93c5fd; stroke-width: 1.25; }
+    .edge { fill: none; stroke: #64748b; stroke-width: 1.75; }
+    .fallback { fill: none; stroke: #64748b; stroke-width: 1.5; stroke-dasharray: 5 4; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#64748b" />
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="638" height="506" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+  <text class="head" x="24" y="38">Python: textfsm2</text>
+  <text class="head" x="356" y="38" style="fill: #2563eb">Rust: textfsm2._core</text>
+  <rect class="card" x="24" y="56" width="264" height="104" rx="10" />
+  <text class="code" x="40" y="104">TextFSM(template)</text>
+  <text class="sub" x="40" y="127">template lines in</text>
+  <path class="edge" d="M 292 108 H 351" marker-end="url(#arrow)" />
+  <rect class="rust" x="356" y="56" width="260" height="104" rx="10" />
+  <text class="head" x="372" y="82">Compile</text>
+  <text class="sub" x="372" y="103">same errors and line numbers</text>
+  <text class="sub" x="372" y="122">regexes checked by CPython</text>
+  <text class="sub" x="372" y="141">cached per template</text>
+  <rect class="card" x="24" y="174" width="264" height="104" rx="10" />
+  <text class="code" x="40" y="222">fsm.ParseText(text)</text>
+  <text class="sub" x="40" y="245">device output in, rows out</text>
+  <path class="edge" d="M 292 226 H 351" marker-end="url(#arrow)" marker-start="url(#arrow)" />
+  <rect class="rust" x="356" y="174" width="260" height="104" rx="10" />
+  <text class="head" x="372" y="200">Run</text>
+  <text class="sub" x="372" y="221">matches lines, records rows</text>
+  <text class="sub" x="372" y="240">and applies Value options</text>
+  <text class="sub" x="372" y="259">with the GIL released</text>
+  <rect class="card" x="24" y="292" width="264" height="104" rx="10" />
+  <text class="code" x="40" y="340">fsm.values, fsm.states</text>
+  <text class="sub" x="40" y="363">read or change the parser</text>
+  <path class="edge" d="M 292 344 H 351" marker-end="url(#arrow)" marker-start="url(#arrow)" />
+  <rect class="rust" x="356" y="292" width="260" height="104" rx="10" />
+  <text class="head" x="372" y="328">Expose</text>
+  <text class="sub" x="372" y="349">built on first access</text>
+  <text class="sub" x="372" y="368">runtime state stays in step</text>
+  <rect class="fallback" x="24" y="412" width="592" height="78" rx="10" />
+  <text class="head" x="40" y="444">Python fallback: parser.py</text>
+  <text class="sub" x="40" y="468">custom options classes, overridden hooks, bytes templates, internal calls</text>
+</svg>

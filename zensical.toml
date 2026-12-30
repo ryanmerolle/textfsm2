@@ -1,8 +1,8 @@
 # Zensical documentation site: `make docs` builds it into site/, `make docs-serve` previews it.
-# The pages in docs/ follow Diátaxis (https://diataxis.fr): tutorials, how-to guides,
-# reference and explanation. Pages that say what README.md, CONTRIBUTING.md or SECURITY.md
-# say include their text with pymdownx.snippets, so each fact is written once and GitHub,
-# PyPI and the site agree.
+# The navigation groups pages by what the reader is doing (get started, use, evaluate, take
+# part in the project), not by folder. Pages that say what README.md, CONTRIBUTING.md or
+# SECURITY.md say include their text with pymdownx.snippets, so each fact is written once and
+# GitHub, PyPI and the site agree.
 
 [project]
 site_name = "TextFSM2"
@@ -12,7 +12,10 @@ site_description = "Drop-in replacement for TextFSM with a Rust core."
 repo_url = "https://github.com/ryanmerolle/textfsm2"
 repo_name = "ryanmerolle/textfsm2"
 edit_uri = "blob/main/docs/"
-copyright = "Licensed under the Apache License 2.0"
+copyright = """
+Licensed under the \
+<a href="https://github.com/ryanmerolle/textfsm2/blob/main/LICENSE">Apache License 2.0</a>. \
+The Python layer and algorithms derive from google/textfsm, Copyright 2010 Google Inc."""
 # The landing page's styles and the docs' colors; see docs/stylesheets/extra.css
 extra_css = ["stylesheets/extra.css"]
 extra_javascript = [{ path = "javascripts/textfsm2.js", defer = true }]
@@ -30,32 +33,29 @@ watch = [
   "python/textfsm2/texttable.py",
   "scripts/docs_macros.py",
   "overrides/main.html",
+  "overrides/partials/tabs.html",
 ]
 
 nav = [
   { "Home" = "index.md" },
-  { "Tutorials" = [
-    "tutorials/index.md",
+  { "Get started" = [
     { "Quickstart" = "tutorials/quickstart.md" },
-  ] },
-  { "How-to guides" = [
-    "how-to/index.md",
     { "Migrate from textfsm" = "how-to/migration.md" },
-    { "Configure cache and compatibility" = "how-to/configuration.md" },
-    { "Contribute to TextFSM2" = "how-to/contribute.md" },
   ] },
-  { "Reference" = [
-    "reference/index.md",
-    { "API, CLI, and environment" = "reference/api.md" },
+  { "Use" = [
     { "Template syntax" = "reference/templates.md" },
-    { "Benchmarks" = "reference/benchmarks.md" },
-    { "Security policy" = "reference/security.md" },
+    { "API, CLI, and environment" = "reference/api.md" },
+    { "Configure cache and compatibility" = "how-to/configuration.md" },
   ] },
-  { "Explanation" = [
-    "explanation/index.md",
-    { "Goals and what is next" = "explanation/goals.md" },
-    { "How it works" = "explanation/how-it-works.md" },
+  { "Evaluate" = [
     { "Compatibility" = "explanation/compatibility.md" },
+    { "Benchmarks" = "reference/benchmarks.md" },
+    { "How it works" = "explanation/how-it-works.md" },
+  ] },
+  { "Project" = [
+    { "Goals and what is next" = "explanation/goals.md" },
+    { "Contribute to TextFSM2" = "how-to/contribute.md" },
+    { "Security policy" = "reference/security.md" },
   ] },
 ]
 
@@ -63,7 +63,7 @@ nav = [
 language = "en"
 logo = "assets/images/favicon.svg"
 favicon = "assets/images/favicon.svg"
-# Open Graph and Twitter card tags, and schema.org data, for every page
+# Open Graph and Twitter card tags and schema.org data for every page, and the navbar's menus
 custom_dir = "overrides"
 # The system font stack: no fonts are loaded from Google, so the build needs no network
 font = false
@@ -78,12 +78,13 @@ features = [
   "content.tooltips",
   "navigation.expand",
   "navigation.footer",
-  "navigation.indexes",
   "navigation.instant",
   "navigation.instant.prefetch",
   "navigation.instant.progress",
   "navigation.path",
   "navigation.sections",
+  "navigation.tabs",
+  "navigation.tabs.sticky",
   "navigation.top",
   "navigation.tracking",
   "search.highlight",
@@ -175,30 +176,33 @@ results and the same exceptions, with a Rust core that parses much faster.
 """
 
 [project.plugins.llmstxt.sections]
-"Getting started" = [
+"Get started" = [
   { "index.md" = "What TextFSM2 is, installation, a first parse and the benchmark summary" },
-  { "tutorials/index.md" = "The tutorials" },
   { "tutorials/quickstart.md" = "Write a template, parse router output in Python and check it from the CLI" },
-]
-"How-to guides" = [
-  { "how-to/index.md" = "The how-to guides" },
   { "how-to/migration.md" = "Switch from textfsm, including alias_textfsm() for ntc-templates and netmiko" },
-  { "how-to/configuration.md" = "Size the compiled-template cache, keep textfsm 2.1.1's google/textfsm#151 behaviour, check templates in CI" },
-  { "how-to/contribute.md" = "Set up a checkout, run the tests and benchmarks, write docs and open a pull request" },
 ]
-"Reference" = [
-  { "reference/index.md" = "The reference pages" },
-  { "reference/api.md" = "Exports, CLI entrypoints, cache controls, exceptions and environment variables" },
+"Use" = [
   { "reference/templates.md" = "TextFSM template and CliTable index syntax" },
+  { "reference/api.md" = "Exports, CLI entrypoints, cache controls, exceptions and environment variables" },
+  { "how-to/configuration.md" = "Size the compiled-template cache, keep textfsm 2.1.1's google/textfsm#151 behaviour, check templates in CI" },
+]
+"Evaluate" = [
+  { "explanation/compatibility.md" = "Where TextFSM2 follows textfsm main or 2.1.1, and free-threaded Python support" },
+  { "reference/benchmarks.md" = "Speed, CPU time and memory against textfsm 2.1.1" },
+  { "explanation/how-it-works.md" = "The Rust core and when it hands work back to Python" },
+]
+"Project" = [
+  { "explanation/goals.md" = "What TextFSM2 is for and what may come next" },
+  { "how-to/contribute.md" = "Set up a checkout, run the tests and benchmarks, write docs and open a pull request" },
   { "reference/security.md" = "Supported versions and private vulnerability reporting" },
 ]
-"Optional" = [
-  { "explanation/index.md" = "The explanation pages" },
-  { "explanation/goals.md" = "What TextFSM2 is for and what may come next" },
-  { "explanation/compatibility.md" = "Where TextFSM2 follows textfsm main or 2.1.1, and free-threaded Python support" },
-  { "explanation/how-it-works.md" = "The Rust core and when it hands work back to Python" },
-  { "reference/benchmarks.md" = "Speed, CPU time and memory against textfsm 2.1.1" },
-]
+
+# The section index pages that the navbar replaced
+[project.plugins.redirects.redirect_maps]
+"tutorials/index.md" = "tutorials/quickstart.md"
+"how-to/index.md" = "how-to/migration.md"
+"reference/index.md" = "reference/api.md"
+"explanation/index.md" = "explanation/how-it-works.md"
 
 # Jinja macros from scripts/docs_macros.py, only on pages with `render_macros: true`, so
 # braces in templates and included READMEs stay text. A macro error fails the build.

@@ -1,4 +1,4 @@
-# Template syntax reference
+# Template syntax
 
 Concise cheat sheet for TextFSM templates and `CliTable` index files, distilled
 from the [Google TextFSM Wiki](https://github.com/google/textfsm/wiki).

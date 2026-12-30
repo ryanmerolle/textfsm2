@@ -66,19 +66,14 @@ export TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=0
 
 ## Validate templates in CI from the CLI
 
-Compare a template and sample input against a golden `FSM Table:` output file:
+Compare a template and sample input against a file that holds the
+expected `FSM Table:` output:
 
 ```sh
 uvx textfsm2 template.textfsm input.txt expected_table.txt
 ```
 
-Inside a `uv` project or installed environment:
-
-```sh
-uv run textfsm2 template.textfsm input.txt expected_table.txt
-textfsm2 template.textfsm input.txt expected_table.txt
-```
-
-The command prints `Data match!` and exits `0` on success, prints
-`Data mis-match!` and exits `1` on mismatch, and exits `2` on invalid usage or
-template errors.
+See [API, CLI, and environment](../reference/api.md#command-line-interface-textfsm2)
+for the other ways to run it. The command prints `Data match!` and exits `0` on
+success, prints `Data mis-match!` and exits `1` on mismatch, and exits `2` on
+invalid usage or template errors.

@@ -1,8 +1,7 @@
-/* Design tokens shared with the netcollector docs site, in the blues of the
-   benchmark charts (docs/assets/benchmark-ntc-*.svg) and the logo. */
+/* Design tokens, in the blues of the benchmark charts
+   (docs/assets/benchmark-ntc-*.svg) and the logo. */
 :root {
   --tf-accent: #2563eb;
-  --tf-accent-hover: #1d4ed8;
   --tf-accent-soft: #eff6ff;
   --tf-on-accent: #ffffff;
   --tf-ink: #0f172a;
@@ -34,7 +33,6 @@
 [data-md-color-scheme="slate"] {
   --md-hue: 220;
   --tf-accent: #3b82f6;
-  --tf-accent-hover: #60a5fa;
   --tf-accent-soft: #172554;
   --tf-on-accent: #ffffff;
   --tf-ink: #e6edf7;
@@ -65,6 +63,153 @@
   scrollbar-width: thin;
 }
 
+/* Top navbar menus (overrides/partials/tabs.html) --------------------------- */
+
+.md-tabs__item {
+  display: flex;
+  align-items: center;
+}
+
+.md-tabs__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0;
+  padding: 0.45rem 0.25rem;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+/* Inside the tab: the bar would cut off an outer ring */
+.md-tabs__link:focus-visible {
+  outline-offset: -3px;
+}
+
+.md-tabs__item--active {
+  border-bottom: 2px solid var(--tf-accent);
+}
+
+.md-tabs__item--active > .md-tabs__link {
+  color: var(--tf-accent);
+  font-weight: 700;
+  opacity: 1;
+}
+
+.tf-tab-chevron {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  transition: transform 160ms var(--tf-ease-out);
+}
+
+.tf-tab-dropdown:has(.tf-tab-menu:popover-open) .tf-tab-chevron {
+  transform: rotate(180deg);
+}
+
+.tf-tab-menu {
+  position: fixed;
+  inset: auto;
+  min-inline-size: 14.5rem;
+  max-inline-size: min(20rem, calc(100dvw - 1.5rem));
+  margin: 0;
+  padding: 0.4rem;
+  overflow: visible;
+  border: 1px solid var(--tf-border);
+  border-radius: var(--tf-radius-md);
+  color: var(--tf-ink);
+  background: var(--md-default-bg-color);
+  box-shadow: 0 20px 44px -20px rgb(15 23 42 / 35%), 0 4px 12px -4px rgb(15 23 42 / 15%);
+  list-style: none;
+}
+
+/* Without anchor positioning, docs/javascripts/textfsm2.js places the menu */
+@supports (position-area: block-end) {
+  .tf-tab-menu {
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-inline;
+    margin-block-start: 0.45rem;
+  }
+}
+
+@supports not selector(:popover-open) {
+  .tf-tab-menu {
+    display: none;
+  }
+}
+
+.tf-tab-menu:popover-open {
+  display: grid;
+  gap: 0.1rem;
+}
+
+/* Covers the gap under the tab, so the pointer can cross it to the menu */
+.tf-tab-menu::before {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 100%;
+  block-size: 0.6rem;
+  content: "";
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tf-tab-menu {
+    opacity: 0;
+    translate: 0 -4px;
+    transition: opacity 150ms var(--tf-ease-out), translate 150ms var(--tf-ease-out),
+      overlay 150ms allow-discrete, display 150ms allow-discrete;
+  }
+
+  .tf-tab-menu:popover-open {
+    opacity: 1;
+    translate: 0 0;
+  }
+
+  @starting-style {
+    .tf-tab-menu:popover-open {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tf-tab-chevron {
+    transition: none;
+  }
+}
+
+.tf-tab-menu__link {
+  display: block;
+  padding: 0.42rem 0.65rem;
+  border-inline-start: 2px solid transparent;
+  border-radius: var(--tf-radius-sm);
+  color: var(--tf-ink);
+  font-size: 0.74rem;
+  font-weight: 500;
+  line-height: 1.35;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.tf-tab-menu__link:hover,
+.tf-tab-menu__link:focus-visible {
+  color: var(--tf-accent);
+  background: var(--tf-surface);
+}
+
+.tf-tab-menu__link[aria-current="page"] {
+  border-inline-start-color: var(--tf-accent);
+  color: var(--tf-accent);
+  background: var(--tf-accent-soft);
+  font-weight: 700;
+}
+
 /* Inner-page typography & editorial reading measure ----------------------- */
 
 .md-typeset a {
@@ -72,16 +217,21 @@
   text-decoration-thickness: 0.08em;
 }
 
-/* Keep prose lines comfortable (~72-75 chars) while letting tables, code blocks,
-   and tabbed sections use the full column width. */
+/* Keep prose lines comfortable while letting tables, code blocks, images and
+   tabbed sections use the full column width. */
 .md-content__inner > :is(p, ul, ol, blockquote),
 .md-typeset .admonition > :is(p, ul, ol) {
-  max-width: 38em;
+  max-width: 44em;
+}
+
+.md-content__inner > p:has(> img:only-child),
+.md-content__inner > p:has(> img[src$="#only-light"]) {
+  max-width: none;
 }
 
 .md-typeset .admonition:not(:has(pre, table, .tabbed-set)) {
   box-sizing: content-box;
-  max-width: 38em;
+  max-width: 44em;
 }
 
 /* Keep kerning without ligatures turning "--flag" into an en-dash in prose. */
@@ -100,7 +250,6 @@ input {
 .tf-home {
   clear: both;
   color: var(--tf-ink);
-  margin-top: 0.5rem;
 }
 
 /* Let the custom landing page use the full content width while keeping
@@ -116,45 +265,6 @@ input {
   max-width: none;
 }
 
-.tf-home-nav {
-  display: flex;
-  flex-wrap: wrap;
-  min-height: 48px;
-  align-items: center;
-  gap: 0.25rem;
-  border-bottom: 1px solid var(--tf-border);
-}
-
-.md-typeset .tf-home-nav a {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  padding: 0.5rem 0.85rem;
-  border-radius: var(--tf-radius-sm);
-  color: var(--tf-muted);
-  font-size: 0.78rem;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.md-typeset .tf-home-nav a:hover {
-  color: var(--tf-accent);
-  background: var(--tf-surface);
-}
-
-.md-typeset .tf-home-nav .tf-home-nav__primary {
-  color: var(--tf-ink);
-}
-
-.md-typeset .tf-home-nav .tf-home-nav__primary::after {
-  width: 5px;
-  height: 5px;
-  margin-left: 0.5rem;
-  border-radius: 50%;
-  background: var(--tf-accent);
-  content: "";
-}
-
 .tf-home h1,
 .tf-home h2,
 .tf-home p {
@@ -164,10 +274,11 @@ input {
 /* Hero */
 .tf-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(20rem, 1.05fr);
-  gap: clamp(2rem, 5vw, 4rem);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(1.75rem, 3.5vw, 3rem);
   align-items: center;
-  padding: clamp(1.5rem, 4vw, 3.5rem) 0 clamp(2.5rem, 6vw, 4.5rem);
+  padding: clamp(0.5rem, 2vw, 1.5rem) 0 clamp(2rem, 5vw, 3.5rem);
+  border-bottom: 1px solid var(--tf-border);
 }
 
 .tf-hero h1 {
@@ -231,14 +342,14 @@ input {
   border: 0;
   border-left: 1px solid var(--tf-code-border);
   color: var(--tf-on-accent);
-  background: var(--tf-accent);
+  background: #2563eb; /* the dark scheme's accent is too light behind white text */
   cursor: pointer;
   font: 600 0.76rem var(--md-text-font-family);
   transition: background-color 160ms ease;
 }
 
 .tf-copy:hover {
-  background: var(--tf-accent-hover);
+  background: #1d4ed8;
 }
 
 .tf-copy-status {
@@ -398,7 +509,7 @@ input {
   overscroll-behavior-x: contain;
   color: #cbd5e1;
   background: transparent !important;
-  font: 400 0.72rem/1.55 var(--md-code-font-family);
+  font: 400 0.6rem/1.55 var(--md-code-font-family);
 }
 
 .tf-window__terminal .tf-t-prompt {
@@ -426,32 +537,21 @@ input {
   color: #f87171;
 }
 
-/* Summary strip */
-.tf-strip {
-  margin: 0 !important;
-  padding: 1.1rem 0;
-  border-top: 1px solid var(--tf-border);
-  border-bottom: 1px solid var(--tf-border);
-  color: var(--tf-muted) !important;
-  text-align: center;
-  font-size: clamp(0.78rem, 0.75rem + 0.15vw, 0.86rem);
-}
-
-.tf-strip strong {
-  color: var(--tf-ink);
-}
-
 /* Asymmetric editorial sections */
 .tf-section {
   display: grid;
-  grid-template-columns: minmax(14rem, 0.72fr) minmax(0, 1.28fr);
-  gap: clamp(2rem, 6vw, 4.5rem);
-  padding: clamp(2.5rem, 6vw, 4.5rem) 0;
+  grid-template-columns: minmax(12rem, 0.72fr) minmax(0, 1.28fr);
+  gap: clamp(1.5rem, 4vw, 3.25rem);
+  padding: clamp(2rem, 5vw, 3.75rem) 0;
   border-bottom: 1px solid var(--tf-border);
 }
 
-.tf-section__intro h2,
-.tf-next h2 {
+.tf-section:last-child {
+  padding-bottom: 1.5rem;
+  border-bottom: 0;
+}
+
+.tf-section__intro h2 {
   max-width: 15ch;
   margin: 0 0 0.85rem;
   font-size: clamp(1.35rem, 1.1rem + 1.3vw, 2.2rem);
@@ -461,8 +561,7 @@ input {
   text-wrap: balance;
 }
 
-.tf-section__intro p,
-.tf-next p {
+.tf-section__intro p {
   max-width: 48ch;
   margin: 0;
   color: var(--tf-muted) !important;
@@ -552,51 +651,9 @@ input {
   line-height: 1.55;
 }
 
-/* Diátaxis next-steps block */
-.tf-next {
-  display: grid;
-  grid-template-columns: minmax(14rem, 0.72fr) minmax(0, 1.28fr);
-  gap: clamp(2rem, 6vw, 4.5rem);
-  padding: clamp(2.5rem, 6vw, 4.5rem) 0 1.5rem;
-}
-
-.tf-next__links {
-  display: flex;
-  flex-direction: column;
-}
-
-.md-typeset .tf-next__links a {
-  display: grid;
-  grid-template-columns: minmax(8.5rem, 0.55fr) minmax(0, 1.45fr);
-  gap: 1rem;
-  padding: 0.95rem 0;
-  border-bottom: 1px solid var(--tf-border);
-  color: var(--tf-ink);
-  text-decoration: none;
-}
-
-.md-typeset .tf-next__links a:first-child {
-  padding-top: 0;
-}
-
-.md-typeset .tf-next__links a:hover strong {
-  color: var(--tf-accent);
-}
-
-.tf-next__links span {
-  color: var(--tf-muted);
-  line-height: 1.5;
-}
-
-.tf-footer-meta {
-  margin: 1.5rem 0 0 !important;
-  color: var(--tf-muted) !important;
-  font-size: 0.76rem;
-}
-
 /* Benchmark chart and summary on the homepage */
 .tf-bench {
-  padding: clamp(2.5rem, 6vw, 4.5rem) 0;
+  padding: clamp(2rem, 5vw, 3.75rem) 0;
   border-bottom: 1px solid var(--tf-border);
 }
 
@@ -632,29 +689,25 @@ input {
    (the terminal, a command) would widen its column past the screen. */
 .tf-hero > *,
 .tf-section > *,
-.tf-next > *,
-.tf-flow li > *,
-.tf-next__links a > * {
+.tf-flow li > * {
   min-width: 0;
 }
 
 @media (max-width: 60em) {
   .tf-hero,
-  .tf-section,
-  .tf-next {
+  .tf-section {
     grid-template-columns: minmax(0, 1fr);
     gap: 1.75rem;
   }
 
   .tf-hero h1,
-  .tf-section__intro h2,
-  .tf-next h2 {
+  .tf-section__intro h2 {
     max-width: none;
   }
 }
 
 @media (max-width: 40em) {
-  /* The page's view-source and copy buttons float above the section tabs and
+  /* The page's view-source and copy buttons float above the headline and
      leave an empty band on a phone; the drawer and footer already link out. */
   .md-content:has(.tf-home) .md-content__button {
     display: none;
@@ -672,37 +725,13 @@ input {
     height: 0;
   }
 
-  .tf-home {
-    margin-top: 0;
-  }
-
-  /* The four section tabs as a 2 x 2 grid rather than a ragged wrap */
-  .tf-home-nav {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.1rem 0.75rem;
-    padding-bottom: 0.35rem;
-  }
-
-  .md-typeset .tf-home-nav a {
-    padding: 0.45rem 0;
-  }
-
   .tf-hero {
     padding: 1.25rem 0 2rem;
-  }
-
-  .tf-strip {
-    text-align: left;
   }
 
   .tf-section,
   .tf-bench {
     padding-block: 1.85rem;
-  }
-
-  .tf-next {
-    padding-block: 1.85rem 1rem;
   }
 
   .tf-install {
@@ -748,8 +777,7 @@ input {
     padding-top: 1rem;
   }
 
-  .md-typeset .tf-home ol.tf-flow > li,
-  .md-typeset .tf-next__links a {
+  .md-typeset .tf-home ol.tf-flow > li {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.45rem;
   }
