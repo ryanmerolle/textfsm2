@@ -624,7 +624,7 @@ input {
 
 /* The goals included from README.md: its numbered list as a 2x2 grid, then
    the exactness rule that applies to all of them */
-.tf-goals h3 {
+.md-typeset .tf-goals h3 {
   margin: 0 0 1rem;
   color: var(--tf-ink);
   font-size: 0.72rem;
@@ -633,7 +633,7 @@ input {
   text-transform: uppercase;
 }
 
-.md-typeset .tf-goals ol {
+.md-typeset .tf-home .tf-goals ol {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0 1.75rem;
@@ -657,7 +657,7 @@ input {
   color: var(--tf-ink);
 }
 
-.md-typeset .tf-goals ol + p {
+.md-typeset .tf-home .tf-goals ol + p {
   margin: 0.5rem 0 0;
   padding: 0.9rem 1.1rem;
   border-inline-start: 3px solid var(--tf-accent);
@@ -780,7 +780,7 @@ input {
     white-space: normal;
   }
 
-  .md-typeset .tf-goals ol {
+  .md-typeset .tf-home .tf-goals ol {
     grid-template-columns: minmax(0, 1fr);
   }
 
