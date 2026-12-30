@@ -139,10 +139,6 @@ lint-docs: ## rumdl (Markdown)
 lint-toml: ## tombi lint (TOML)
 	$(UV_RUN) prek run --all-files tombi-lint
 
-.PHONY: complexity-snapshot
-complexity-snapshot: ## Record today's complex functions in complexipy-snapshot.json (prek fails on new or worse ones)
-	$(UV_RUN) complexipy --snapshot-create python scripts tests upstream
-
 .PHONY: fmt
 fmt: ## Format Python and Rust code
 	$(UV_RUN) ruff format
