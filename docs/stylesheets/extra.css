@@ -2,7 +2,6 @@
    (docs/assets/benchmark-ntc-*.svg) and the logo. */
 :root {
   --tf-accent: #2563eb;
-  --tf-accent-hover: #1d4ed8;
   --tf-accent-soft: #eff6ff;
   --tf-on-accent: #ffffff;
   --tf-ink: #0f172a;
@@ -34,7 +33,6 @@
 [data-md-color-scheme="slate"] {
   --md-hue: 220;
   --tf-accent: #3b82f6;
-  --tf-accent-hover: #60a5fa;
   --tf-accent-soft: #172554;
   --tf-on-accent: #ffffff;
   --tf-ink: #e6edf7;
@@ -66,21 +64,6 @@
 }
 
 /* Top navbar menus (overrides/partials/tabs.html) --------------------------- */
-
-/* The navbar lists every page, so on a desktop screen the left menu goes and
-   the page takes its width. Browsers without popovers cannot open the navbar's
-   menus and keep it; narrower screens keep the theme's slide-out menu. */
-@supports selector(:popover-open) {
-  @media screen and (min-width: 76.25em) {
-    .md-sidebar--primary {
-      display: none;
-    }
-
-    .md-sidebar--primary:not([hidden]) ~ .md-content > .md-content__inner {
-      margin-inline-start: 0.8rem;
-    }
-  }
-}
 
 .md-tabs__item {
   display: flex;
@@ -359,14 +342,14 @@ input {
   border: 0;
   border-left: 1px solid var(--tf-code-border);
   color: var(--tf-on-accent);
-  background: var(--tf-accent);
+  background: #2563eb; /* the dark scheme's accent is too light behind white text */
   cursor: pointer;
   font: 600 0.76rem var(--md-text-font-family);
   transition: background-color 160ms ease;
 }
 
 .tf-copy:hover {
-  background: var(--tf-accent-hover);
+  background: #1d4ed8;
 }
 
 .tf-copy-status {
