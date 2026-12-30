@@ -13,7 +13,7 @@ main branch since then:
   non-participating alternation groups (google/textfsm#151): a `Value` whose
   group did not take part in a match keeps its value instead of becoming
   `None` (a literal `None` in a `List`, a cleared `Filldown`). This changes
-  the results of 28 ntc-templates 9.4.0 tests, whose reference data expects
+  the results of 28 ntc-templates 9.4.1 tests, whose reference data expects
   textfsm 2.1.1. Set `TEXTFSM_SKIP_NONPARTICIPATING_GROUPS=0`, or
   `TextFSM.SKIP_NONPARTICIPATING_GROUPS = False`, to keep 2.1.1's results.
 - A `Value` regex may end in an escaped backslash, such as

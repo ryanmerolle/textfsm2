@@ -19,7 +19,7 @@ third-party `import textfsm` calls process-wide via `textfsm2.alias_textfsm()`.
 [google/textfsm#151](https://github.com/google/textfsm/pull/151), released in
 textfsm 2.1.2, stopped assigning `None` to a `Value` whose named group sits in
 an alternation branch that did not match. It changes the results of 28
-`ntc-templates` 9.4.0 tests, whose reference data still expects 2.1.1's
+`ntc-templates` 9.4.1 tests, whose reference data still expects 2.1.1's
 results (27 tests on ntc-templates' main branch as of 2026-12-28).
 
 `textfsm2` follows **textfsm 2.1.2** by default, so upstream `textfsm`'s own
