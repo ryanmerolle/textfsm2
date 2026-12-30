@@ -56,6 +56,9 @@ every release publishes the same comparison against textfsm in the
     >
   </picture>
 </p>
+
+*Parsing all 1,906 files in ntc-templates 9.4.0 (06fa3338) with `parse_output`
+(lower is better). Apple M1 Pro (macOS arm64), CPython 3.15.2, release build.*
 <!-- bench-chart:end -->
 
 - Verified against `google/textfsm`'s suite, all 7,810 tests in

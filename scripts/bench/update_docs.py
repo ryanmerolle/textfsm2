@@ -42,18 +42,13 @@ _CHART_FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica,
 _AXIS_STEPS = (0.1, 0.2, 0.5, 1.0, 2.0, 2.5, 5.0, 10.0, 20.0, 25.0, 50.0, 100.0)
 _CHART_THEMES: dict[Literal["light", "dark"], dict[str, str]] = {
     "light": {
-        "title": "#0f172a",
-        "subtitle": "#475569",
         "label": "#0f172a",
         "label_muted": "#475569",
         "grid": "#64748b",
         "grid_opacity": "0.22",
         "spine": "#64748b",
         "spine_opacity": "0.45",
-        "divider": "#64748b",
-        "divider_opacity": "0.22",
         "tick": "#475569",
-        "footer": "#64748b",
         "bar_warm": "#1975d2",
         "val_warm": "#155fa8",
         "bar_cold": "#3b9eff",
@@ -62,18 +57,13 @@ _CHART_THEMES: dict[Literal["light", "dark"], dict[str, str]] = {
         "val_base": "#475569",
     },
     "dark": {
-        "title": "#f1f5f9",
-        "subtitle": "#94a3b8",
         "label": "#f1f5f9",
         "label_muted": "#cbd5e1",
         "grid": "#94a3b8",
         "grid_opacity": "0.20",
         "spine": "#94a3b8",
         "spine_opacity": "0.42",
-        "divider": "#94a3b8",
-        "divider_opacity": "0.20",
         "tick": "#94a3b8",
-        "footer": "#94a3b8",
         "bar_warm": "#60a5fa",
         "val_warm": "#bfdbfe",
         "bar_cold": "#38bdf8",
@@ -695,7 +685,7 @@ def _ntc_label(env: dict[str, Any], *, short: bool = False) -> str:
 # one decimal; shorter ones two.
 _ONE_DECIMAL_FROM = 10.0
 # Most ticks on the chart axis.
-_MAX_TICKS = 8
+_MAX_TICKS = 4
 # Tolerance for "a whole number of seconds" on tick labels.
 _WHOLE_EPSILON = 1e-6
 
@@ -807,7 +797,6 @@ def render_ntc_chart_svg(
 ) -> str:
     p = _CHART_THEMES[theme]
     env = summary["environment"]
-    ov = summary["overall"]
     ntc_warm = summary["workloads"]["ntc_warm"]
     ntc_cold = summary["workloads"]["ntc_cold"]
     baseline = env["upstream_version"]
@@ -844,36 +833,25 @@ def render_ntc_chart_svg(
     axis_max, ticks = _nice_axis(max_val)
     step = ticks[1] - ticks[0] if len(ticks) > 1 else axis_max
 
-    width, height = 820, 294
-    left, plot_w = 200, 465
-    top, bottom = 70, 214
-    bar_h, row_step = 28, 48
+    # Keep the SVG coordinate space narrow (like astral-sh/uv's chart) and put
+    # the caption in Markdown below it, so labels stay legible when scaled down
+    # to fit phone screens without horizontal scrolling.
+    vb_w, vb_h = 480, 136
+    render_w, render_h = 540, 153
+    left, plot_w = 126, 302
+    top, bottom = 8, 112
+    bar_h, row_step = 24, 34
 
-    os_label = "macOS" if env["os"] == "Darwin" else env["os"]
-    title = f"ntc-templates parse_output ({ntc_files:,} files)"
-    subtitle = (
-        f"Total time to parse every example in {_ntc_label(env, short=True)} · lower is better"
-    )
-    footer = (
-        f"{env['cpu']} ({os_label} {env['machine']}) · "
-        f"CPython {env['python_version']} · release build · "
-        f"Overall geomean: {float(ov['geomean_speedup']):.1f}× faster"
-    )
-
+    title = f"ntc-templates parse_output ({ntc_files:,} files): textfsm2 vs textfsm {baseline}"
     esc = html.escape
     parts = [
         (
             f'<svg xmlns="http://www.w3.org/2000/svg" '
-            f'viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
+            f'viewBox="0 0 {vb_w} {vb_h}" width="{render_w}" height="{render_h}" '
             f'role="img" aria-label="{esc(title, quote=True)}">'
         ),
         f"  <title>{esc(title)}</title>",
         f'  <g font-family="{esc(_CHART_FONT, quote=True)}">',
-        (
-            f'    <text x="16" y="28" font-size="17" font-weight="600" '
-            f'fill="{p["title"]}">{esc(title)}</text>'
-        ),
-        (f'    <text x="16" y="48" font-size="12.5" fill="{p["subtitle"]}">{esc(subtitle)}</text>'),
     ]
 
     for idx, tick in enumerate(ticks):
@@ -892,18 +870,12 @@ def render_ntc_chart_svg(
             )
         tick_lbl = _fmt_tick(tick, step)
         parts.append(
-            f'    <text x="{tx:.1f}" y="232" text-anchor="middle" font-size="11.5" '
+            f'    <text x="{tx:.1f}" y="128" text-anchor="middle" font-size="11.5" '
             f'fill="{p["tick"]}">{esc(tick_lbl)}</text>',
         )
 
-    axis_mid = left + plot_w / 2.0
-    parts.append(
-        f'    <text x="{axis_mid:.1f}" y="254" text-anchor="middle" '
-        f'font-size="11.5" fill="{p["tick"]}">Elapsed time (seconds)</text>',
-    )
-
     for idx, (label, val, val_text, kind) in enumerate(rows):
-        by = top + 8 + idx * row_step
+        by = top + 6 + idx * row_step
         cy = by + bar_h / 2.0
         bw = max(4.0, (val / axis_max) * plot_w)
         lbl_color = p["label_muted"] if kind == "base" else p["label"]
@@ -914,17 +886,17 @@ def render_ntc_chart_svg(
         parts.extend(
             [
                 (
-                    f'    <text x="{left - 14}" y="{cy:.1f}" text-anchor="end" '
+                    f'    <text x="{left - 10}" y="{cy:.1f}" text-anchor="end" '
                     f'dominant-baseline="central" font-size="13" '
                     f'font-weight="{lbl_weight}" fill="{lbl_color}">'
                     f"{esc(label)}</text>"
                 ),
                 (
                     f'    <rect x="{left}" y="{by}" width="{bw:.1f}" height="{bar_h}" '
-                    f'rx="5" fill="{bar_color}"/>'
+                    f'rx="4" fill="{bar_color}"/>'
                 ),
                 (
-                    f'    <text x="{left + bw + 10:.1f}" y="{cy:.1f}" '
+                    f'    <text x="{left + bw + 8:.1f}" y="{cy:.1f}" '
                     f'dominant-baseline="central" font-size="12.5" '
                     f'font-weight="{val_weight}" fill="{val_color}">'
                     f"{esc(val_text)}</text>"
@@ -932,19 +904,7 @@ def render_ntc_chart_svg(
             ],
         )
 
-    parts.extend(
-        [
-            (
-                f'    <line x1="16" y1="268" x2="{width - 16}" y2="268" '
-                f'stroke="{p["divider"]}" '
-                f'stroke-opacity="{p["divider_opacity"]}" stroke-width="1"/>'
-            ),
-            (f'    <text x="16" y="286" font-size="11" fill="{p["footer"]}">{esc(footer)}</text>'),
-            "  </g>",
-            "</svg>",
-            "",
-        ],
-    )
+    parts.extend(["  </g>", "</svg>", ""])
     return "\n".join(parts)
 
 
@@ -969,12 +929,22 @@ def render_chart_md(
     *,
     style: Literal["picture", "zensical"],
     asset_prefix: str,
+    include_env: bool = True,
 ) -> str:
-    ntc_files = int(summary["environment"]["ntc_files"])
-    alt = (
-        f"{_ntc_label(summary['environment'], short=True)} parse_output "
-        f"({ntc_files:,} files): textfsm2 vs textfsm"
+    env = summary["environment"]
+    ntc_files = int(env["ntc_files"])
+    ntc_lbl = _ntc_label(env, short=True)
+    alt = f"{ntc_lbl} parse_output ({ntc_files:,} files): textfsm2 vs textfsm"
+    os_label = "macOS" if env["os"] == "Darwin" else env["os"]
+    caption_body = (
+        f"Parsing all {ntc_files:,} files in {ntc_lbl} with `parse_output` (lower is better)."
     )
+    if include_env:
+        caption_body += (
+            f" {env['cpu']} ({os_label} {env['machine']}), "
+            f"CPython {env['python_version']}, release build."
+        )
+    caption = _wrap_prose(f"*{caption_body}*")
     if style == "picture":
         return "\n".join(
             [
@@ -994,12 +964,16 @@ def render_chart_md(
                 "    >",
                 "  </picture>",
                 "</p>",
+                "",
+                caption,
             ],
         )
     return "\n".join(
         [
             f"![{alt}]({asset_prefix}/{CHART_LIGHT_NAME}#only-light)",
             f"![{alt}]({asset_prefix}/{CHART_DARK_NAME}#only-dark)",
+            "",
+            caption,
         ],
     )
 
@@ -1024,6 +998,7 @@ def render_table(
         summary,
         style=chart_style,
         asset_prefix=asset_prefix,
+        include_env=False,
     )
     lines = [
         intro,

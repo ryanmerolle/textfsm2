@@ -81,6 +81,9 @@ hide:
 <!-- bench-chart:start -->
 ![ntc-templates 9.4.0 (06fa3338) parse_output (1,906 files): textfsm2 vs textfsm](assets/benchmark-ntc-light.svg#only-light)
 ![ntc-templates 9.4.0 (06fa3338) parse_output (1,906 files): textfsm2 vs textfsm](assets/benchmark-ntc-dark.svg#only-dark)
+
+*Parsing all 1,906 files in ntc-templates 9.4.0 (06fa3338) with `parse_output`
+(lower is better). Apple M1 Pro (macOS arm64), CPython 3.15.2, release build.*
 <!-- bench-chart:end -->
 
 <!-- bench-summary:start -->

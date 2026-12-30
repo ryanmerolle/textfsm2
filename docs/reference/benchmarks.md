@@ -8,6 +8,9 @@ ntc-templates 9.4.0 (06fa3338, 2026-11-19).
 ![ntc-templates 9.4.0 (06fa3338) parse_output (1,906 files): textfsm2 vs textfsm](../assets/benchmark-ntc-light.svg#only-light)
 ![ntc-templates 9.4.0 (06fa3338) parse_output (1,906 files): textfsm2 vs textfsm](../assets/benchmark-ntc-dark.svg#only-dark)
 
+*Parsing all 1,906 files in ntc-templates 9.4.0 (06fa3338) with `parse_output`
+(lower is better).*
+
 | Workload | textfsm 2.1.1 | textfsm2 | Speedup | Time saved |
 |---|---:|---:|---:|---:|
 | cisco_ios `show interfaces`: construct + ParseText | 1.65 ms | 0.23 ms | 7.3× | 86.3% |
