@@ -136,8 +136,8 @@ lint-docs: ## rumdl (Markdown)
 	$(UV_RUN) prek run --all-files rumdl
 
 .PHONY: lint-toml
-lint-toml: ## tombi lint and format (TOML)
-	$(UV_RUN) prek run --all-files tombi-lint tombi-format
+lint-toml: ## tombi lint (TOML)
+	$(UV_RUN) prek run --all-files tombi-lint
 
 .PHONY: complexity-snapshot
 complexity-snapshot: ## Record today's complex functions in complexipy-snapshot.json (prek fails on new or worse ones)
