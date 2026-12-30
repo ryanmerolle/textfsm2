@@ -338,10 +338,12 @@ def _detect_cpu() -> str:
         cpuinfo = Path("/proc/cpuinfo")
         if cpuinfo.is_file():
             for line in cpuinfo.read_text(encoding="utf-8", errors="ignore").splitlines():
-                if line.startswith("model name"):
-                    _, _, val = line.partition(":")
-                    if val.strip():
-                        return val.strip()
+                if not line.startswith("model name"):
+                    continue
+                _, _, val = line.partition(":")
+                if not val.strip():
+                    continue
+                return val.strip()
     proc = platform.processor().strip()
     return proc or platform.machine()
 

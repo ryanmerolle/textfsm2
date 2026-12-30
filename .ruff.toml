@@ -10,6 +10,7 @@ extend-exclude = [
 [lint]
 extend-select = [
   "ANN",  # flake8-annotations
+  "C",
   "C4",  # flake8-comprehensions
   "D1",  # pydocstyle: require docstrings on all public modules, classes, and functions
   "E501",  # line too long

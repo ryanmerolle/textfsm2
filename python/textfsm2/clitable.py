@@ -38,6 +38,110 @@ from textfsm2 import texttable
 _LITERAL_INDEX_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
+def _BuildHeaderIndex(header_keys: list[Any]) -> dict[str, int] | None:
+    """Return a name -> column index map if every header key is a unique str."""
+    col_index: dict[str, int] = {}
+    for i, name in enumerate(header_keys):
+        if type(name) is not str or name in col_index:
+            return None
+        col_index[name] = i
+    return col_index
+
+
+def _ExtractCompiledRow(
+    row: Any,
+    header_keys: list[Any],
+) -> tuple[int | None, tuple[re.Pattern[str] | None, ...]] | None:
+    """Extract (row_num, patterns) from a plain compiled Row, or None."""
+    if type(row) is not texttable.Row or row._keys != header_keys:
+        return None
+    re_pattern_type = re.Pattern
+    pats: list[re.Pattern[str] | None] = []
+    for cell in row._values:
+        if not cell:
+            pats.append(None)
+        elif type(cell) is re_pattern_type:
+            pats.append(cell)
+        else:
+            return None
+    return (row.row, tuple(pats))
+
+
+def _BuildColumnBuckets(
+    rows: list[tuple[int | None, tuple[re.Pattern[str] | None, ...]]],
+    num_cols: int,
+) -> dict[
+    int,
+    tuple[
+        dict[str, list[int]],
+        list[int],
+        dict[str, list[tuple[int | None, tuple[re.Pattern[str] | None, ...]]]],
+    ],
+]:
+    """Group row indices by literal prefix pattern for each indexable column."""
+    indexed_cols: dict[
+        int,
+        tuple[
+            dict[str, list[int]],
+            list[int],
+            dict[str, list[tuple[int | None, tuple[re.Pattern[str] | None, ...]]]],
+        ],
+    ] = {}
+    for ci in range(num_cols):
+        lit_buckets: dict[str, list[int]] = {}
+        wild_rows: list[int] = []
+        for idx, (_, row_pats) in enumerate(rows):
+            pat = row_pats[ci]
+            if pat is not None and _LITERAL_INDEX_RE.match(pat.pattern):
+                lit_buckets.setdefault(pat.pattern, []).append(idx)
+            else:
+                wild_rows.append(idx)
+        if len(lit_buckets) >= 2:
+            indexed_cols[ci] = (lit_buckets, wild_rows, {})
+    return indexed_cols
+
+
+def _FastIndexMatches(
+    fi: Any,
+    version: int,
+    table_list: list[Any],
+    hdr: Any,
+    hdr_rev: int | None,
+) -> bool:
+    """Return True if the cached fast index still matches the compiled table."""
+    return (
+        fi is not None
+        and fi[0] == version
+        and fi[1] is table_list
+        and fi[2] == len(table_list)
+        and fi[3] is hdr
+        and fi[4] == hdr_rev
+    )
+
+
+def _RowMatchesGeneric(row: Any, items: list[tuple[Any, Any]]) -> bool:
+    """Check whether a non-plain row matches all attribute items."""
+    for key, value in items:
+        if key in row.header and row[key] and not row[key].match(value):
+            return False
+    return True
+
+
+def _RowMatchesPlain(row: texttable.Row, items: list[tuple[Any, Any]]) -> bool:
+    """Check whether a plain Row matches all attribute items."""
+    keys = row._keys
+    index = row._index
+    values = row._values
+    for key, value in items:
+        if key not in keys:
+            continue
+        i = index.get(key) if type(key) is str else None
+        regex = values[i] if i is not None else row[key]
+        if regex and not regex.match(value):
+            return False
+    return True
+
+
 class Error(Exception):
     """Base class for errors."""
 
@@ -182,46 +286,18 @@ class IndexTable:
         header_keys = list(hdr)
         if not header_keys:
             return None
-        col_index: dict[str, int] = {}
-        for i, name in enumerate(header_keys):
-            if type(name) is not str or name in col_index:
-                return None
-            col_index[name] = i
+        col_index = _BuildHeaderIndex(header_keys)
+        if col_index is None:
+            return None
 
-        re_pattern_type = re.Pattern
         rows: list[tuple[int | None, tuple[re.Pattern[str] | None, ...]]] = []
         for row in table_list[1:]:
-            if type(row) is not texttable.Row or row._keys != header_keys:
+            extracted = _ExtractCompiledRow(row, header_keys)
+            if extracted is None:
                 return None
-            pats: list[re.Pattern[str] | None] = []
-            for cell in row._values:
-                if not cell:
-                    pats.append(None)
-                elif type(cell) is re_pattern_type:
-                    pats.append(cell)
-                else:
-                    return None
-            rows.append((row.row, tuple(pats)))
+            rows.append(extracted)
 
-        indexed_cols: dict[
-            int,
-            tuple[
-                dict[str, list[int]],
-                list[int],
-                dict[str, list[tuple[int | None, tuple[re.Pattern[str] | None, ...]]]],
-            ],
-        ] = {}
-        for ci in range(len(header_keys)):
-            lit_buckets: dict[str, list[int]] = {}
-            wild_rows: list[int] = []
-            for idx, (_, row_pats) in enumerate(rows):
-                pat = row_pats[ci]
-                if pat is not None and _LITERAL_INDEX_RE.match(pat.pattern):
-                    lit_buckets.setdefault(pat.pattern, []).append(idx)
-                else:
-                    wild_rows.append(idx)
-            if len(lit_buckets) >= 2:
-                indexed_cols[ci] = (lit_buckets, wild_rows, {})
+        indexed_cols = _BuildColumnBuckets(rows, len(header_keys))
 
         if compiled._version != version or compiled._table is not table_list or hdr._rev != hdr_rev:
             return None
@@ -235,6 +311,108 @@ class IndexTable:
             rows,
             indexed_cols,
         )
+
+    def _GetFastLock(self) -> threading.Lock:
+        """Return the per-instance lock protecting the fast index cache."""
+        lock = self.__dict__.get("_fast_lock")
+        if lock is None:
+            lock = self.__dict__.setdefault("_fast_lock", threading.Lock())
+        return lock
+
+    def _RefreshFastIndex(self, compiled: texttable.TextTable) -> Any:
+        """Rebuild and cache the fast index under the lock if still stale."""
+        with self._GetFastLock():
+            table_list = compiled._table
+            hdr = table_list[0] if table_list else None
+            hdr_rev = hdr._rev if type(hdr) is texttable.Row else None
+            fi = self._fast_index
+            if not _FastIndexMatches(fi, compiled._version, table_list, hdr, hdr_rev):
+                fi = self._BuildFastIndex()
+                self._fast_index = fi
+            return fi
+
+    def _ResolveColumnBucket(
+        self,
+        col_entry: tuple[
+            dict[str, list[int]],
+            list[int],
+            dict[str, list[tuple[int | None, tuple[re.Pattern[str] | None, ...]]]],
+        ],
+        rows: list[tuple[int | None, tuple[re.Pattern[str] | None, ...]]],
+        val: str,
+    ) -> list[tuple[int | None, tuple[re.Pattern[str] | None, ...]]]:
+        """Compute and cache the candidate rows for ``val`` on an indexed column."""
+        lit_buckets, wild_rows, resolved_cache = col_entry
+        idxs = list(wild_rows)
+        for lit, row_idxs in lit_buckets.items():
+            if val.startswith(lit):
+                idxs.extend(row_idxs)
+        idxs.sort()
+        bucket = [rows[i] for i in idxs]
+        with self._GetFastLock():
+            existing = resolved_cache.get(val)
+            if existing is not None:
+                return existing
+            if len(resolved_cache) > 2048:
+                resolved_cache.clear()
+            resolved_cache[val] = bucket
+        return bucket
+
+    def _SelectFastCandidates(
+        self,
+        rows: list[tuple[int | None, tuple[re.Pattern[str] | None, ...]]],
+        indexed_cols: dict[
+            int,
+            tuple[
+                dict[str, list[int]],
+                list[int],
+                dict[str, list[tuple[int | None, tuple[re.Pattern[str] | None, ...]]]],
+            ],
+        ],
+        active: list[tuple[int, str]],
+    ) -> list[tuple[int | None, tuple[re.Pattern[str] | None, ...]]]:
+        """Pick the narrowest indexed column bucket for the active attributes."""
+        candidates = rows
+        for ci, val in active:
+            col_entry = indexed_cols.get(ci)
+            if col_entry is None:
+                continue
+            bucket = col_entry[2].get(val)
+            if bucket is None:
+                bucket = self._ResolveColumnBucket(col_entry, rows, val)
+            if len(bucket) < len(candidates):
+                candidates = bucket
+        return candidates
+
+    def _MatchFastRows(self, fi: Any, attributes: dict[str, str]) -> int | None:
+        """Match ``attributes`` against a validated fast-index snapshot."""
+        _, _, _, _, _, col_index, rows, indexed_cols = fi
+        active = [(col_index[k], v) for k, v in attributes.items() if k in col_index]
+        if not active:
+            return rows[0][0] if rows else 0
+        candidates = self._SelectFastCandidates(rows, indexed_cols, active)
+        for row_num, pats in candidates:
+            for ci, val in active:
+                pat = pats[ci]
+                if pat is not None and pat.match(val) is None:
+                    break
+            else:
+                return row_num
+        return 0
+
+    def _GetRowMatchFallback(self, attributes: dict[Any, Any]) -> int | None:
+        """Linear fallback scan for non-str attributes or custom Row subclasses."""
+        items = list(attributes.items())
+        row_cls = texttable.Row
+        for row in self.compiled:  # ty: ignore[not-iterable]
+            matched = (
+                _RowMatchesPlain(row, items)
+                if type(row) is row_cls
+                else _RowMatchesGeneric(row, items)
+            )
+            if matched:
+                return row.row
+        return 0
 
     def _GetRowMatchFast(self, attributes: dict[Any, Any]) -> int | None:
         """GetRowMatch for plain dict attributes and plain Rows (textfsm2).
@@ -251,100 +429,12 @@ class IndexTable:
             hdr = table_list[0] if table_list else None
             hdr_rev = hdr._rev if type(hdr) is texttable.Row else None
             fi = self._fast_index
-            if (
-                fi is None
-                or fi[0] != compiled._version
-                or fi[1] is not table_list
-                or fi[2] != len(table_list)
-                or fi[3] is not hdr
-                or fi[4] != hdr_rev
-            ):
-                lock = self.__dict__.get("_fast_lock")
-                if lock is None:
-                    lock = self.__dict__.setdefault("_fast_lock", threading.Lock())
-                with lock:
-                    table_list = compiled._table
-                    hdr = table_list[0] if table_list else None
-                    hdr_rev = hdr._rev if type(hdr) is texttable.Row else None
-                    fi = self._fast_index
-                    if (
-                        fi is None
-                        or fi[0] != compiled._version
-                        or fi[1] is not table_list
-                        or fi[2] != len(table_list)
-                        or fi[3] is not hdr
-                        or fi[4] != hdr_rev
-                    ):
-                        fi = self._BuildFastIndex()
-                        self._fast_index = fi
+            if not _FastIndexMatches(fi, compiled._version, table_list, hdr, hdr_rev):
+                fi = self._RefreshFastIndex(compiled)
             if fi is not None:
-                _, _, _, _, _, col_index, rows, indexed_cols = fi
-                active = [(col_index[k], v) for k, v in attributes.items() if k in col_index]
-                if not active:
-                    return rows[0][0] if rows else 0
-                candidates = rows
-                for ci, val in active:
-                    col_entry = indexed_cols.get(ci)
-                    if col_entry is None:
-                        continue
-                    lit_buckets, wild_rows, resolved_cache = col_entry
-                    bucket = resolved_cache.get(val)
-                    if bucket is None:
-                        idxs = list(wild_rows)
-                        for lit, row_idxs in lit_buckets.items():
-                            if val.startswith(lit):
-                                idxs.extend(row_idxs)
-                        idxs.sort()
-                        bucket = [rows[i] for i in idxs]
-                        lock = self.__dict__.get("_fast_lock")
-                        if lock is None:
-                            lock = self.__dict__.setdefault(
-                                "_fast_lock",
-                                threading.Lock(),
-                            )
-                        with lock:
-                            existing = resolved_cache.get(val)
-                            if existing is not None:
-                                bucket = existing
-                            else:
-                                if len(resolved_cache) > 2048:
-                                    resolved_cache.clear()
-                                resolved_cache[val] = bucket
-                    if len(bucket) < len(candidates):
-                        candidates = bucket
-                for row_num, pats in candidates:
-                    for ci, val in active:
-                        pat = pats[ci]
-                        if pat is not None and pat.match(val) is None:
-                            break
-                    else:
-                        return row_num
-                return 0
+                return self._MatchFastRows(fi, attributes)
 
-        items = list(attributes.items())
-        row_cls = texttable.Row
-        for row in self.compiled:  # ty: ignore[not-iterable]
-            if type(row) is not row_cls:
-                # Unusual row object: use the generic checks for this row.
-                try:
-                    for key, value in items:
-                        if key in row.header and row[key] and not row[key].match(value):
-                            raise StopIteration()
-                    return row.row
-                except StopIteration:
-                    continue
-            keys = row._keys
-            index = row._index
-            values = row._values
-            for key, value in items:
-                if key in keys:
-                    i = index.get(key) if type(key) is str else None
-                    regex = values[i] if i is not None else row[key]
-                    if regex and not regex.match(value):
-                        break
-            else:
-                return row.row
-        return 0
+        return self._GetRowMatchFallback(attributes)
 
 
 class CliTable(texttable.TextTable):

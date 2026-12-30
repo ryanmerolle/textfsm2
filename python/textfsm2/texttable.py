@@ -40,6 +40,82 @@ class TableError(Error):
     """Error in TextTable."""
 
 
+def _ConvertNonStrCell(value: Any) -> str | list[str]:
+    """Convert a non-str cell value (list/tuple or scalar) to string(s)."""
+    if isinstance(value, (list, tuple)):
+        return [v if type(v) is str else str(v) for v in value]
+    return str(value)
+
+
+def _ConvertCell(value: Any) -> str | list[str]:
+    """Convert a cell value (str, list/tuple, or scalar) to string(s)."""
+    return value if type(value) is str else _ConvertNonStrCell(value)
+
+
+def _ScaleWrappedColumns(
+    largest: dict[Any, int],
+    smallest: dict[Any, int],
+    multi_word: list[Any],
+    width: int,
+    min_total_width: int,
+) -> None:
+    """Distribute spare width proportionally across wrapped columns in place."""
+    # Find how much space is left over for the wrapped columns to use.
+    # Also find how much space we would need if they were not wrapped.
+    # These are 'spare_width' and 'desired_width' respectively.
+    desired_width = 0
+    spare_width = width - min_total_width
+    for key in multi_word:
+        spare_width += smallest[key]
+        desired_width += largest[key]
+
+    # Scale up the space we give each wrapped column.
+    # Proportional to its size relative to 'desired_width' for all columns.
+    # Rinse and repeat if we changed the wrap list in this iteration.
+    # Once done we will have a list of columns that definitely need wrapping.
+    done = False
+    while not done:
+        done = True
+        for key in multi_word:
+            # If we scale past the desired width for this particular column,
+            # then give it its desired width and remove it from the wrapped list.
+            scaled = round((largest[key] / float(desired_width)) * spare_width)
+            if largest[key] <= scaled:
+                smallest[key] = largest[key]
+                multi_word.remove(key)
+                spare_width -= smallest[key]
+                desired_width -= largest[key]
+                done = False
+            # If we scale below the minimum width for this particular column,
+            # then leave it at its minimum and remove it from the wrapped list.
+            elif smallest[key] >= scaled:
+                multi_word.remove(key)
+                spare_width -= smallest[key]
+                desired_width -= largest[key]
+                done = False
+
+    # Repeat the scaling algorithm with the final wrap list.
+    # This time we assign the extra column space by increasing 'smallest'.
+    for key in multi_word:
+        smallest[key] = round((largest[key] / float(desired_width)) * spare_width)
+
+
+def _AssembleWrappedLines(
+    cols: list[Any],
+    result_dict: dict[Any, list[str]],
+    smallest: dict[Any, int],
+    row_count: int,
+) -> list[str]:
+    """Assemble justified column cells across ``row_count`` wrapped lines."""
+    lines: list[str] = []
+    for row_idx in range(row_count):
+        for key in cols:
+            col_lines = result_dict[key]
+            lines.append(col_lines[row_idx] if row_idx < len(col_lines) else " " * smallest[key])
+        lines.append("\n")
+    return lines
+
+
 def _freeze(val: Any) -> Any:
     """A hashable stand-in for a cell value, for indexing rows by key.
 
@@ -286,6 +362,22 @@ class Row(dict):
         """Return a copy of the row's colour specification, or None."""
         return None if self._color is None else list(self._color)
 
+    def _SetValuesFromDict(self, values: dict[Any, Any]) -> None:
+        """Assign row values from a dict keyed by column header."""
+        for key in self._keys:
+            if key not in values:
+                raise TypeError("Dictionary key mismatch with row.")
+        for key in self._keys:
+            self[key] = _ConvertCell(values[key])
+
+    def _SetValuesFromList(self, values: list[Any] | tuple[Any, ...]) -> None:
+        """Assign row values positionally from a list or tuple."""
+        if len(values) != len(self._values):
+            raise TypeError("Supplied list length != row length")
+        out = self._values
+        for index, value in enumerate(values):
+            out[index] = value if type(value) is str else _ConvertNonStrCell(value)
+
     def _SetValues(self, values: Any) -> None:
         """Set values from supplied dictionary or list.
 
@@ -296,41 +388,15 @@ class Row(dict):
           TypeError: Argument is not a list or dict, or list is not equal row
           length or dictionary keys don't match.
         """
-
-        def _ToStr(value: Any) -> str | list[str]:
-            """Convert individul list entries to string."""
-            if isinstance(value, (list, tuple)):
-                result = []
-                for val in value:
-                    result.append(str(val))
-                return result
-            return str(value)
-
         # Row with identical header can be copied directly.
         if isinstance(values, Row):
             if self._keys != values.header:
                 raise TypeError("Attempt to append row with mismatched header.")
             self._values = copy.deepcopy(values.values)
-
         elif isinstance(values, dict):
-            for key in self._keys:
-                if key not in values:
-                    raise TypeError("Dictionary key mismatch with row.")
-            for key in self._keys:
-                self[key] = _ToStr(values[key])
-
+            self._SetValuesFromDict(values)
         elif isinstance(values, (list, tuple)):
-            if len(values) != len(self._values):
-                raise TypeError("Supplied list length != row length")
-            out = self._values
-            for index, value in enumerate(values):
-                if type(value) is str:
-                    out[index] = value
-                elif isinstance(value, (list, tuple)):
-                    out[index] = [v if type(v) is str else str(v) for v in value]
-                else:
-                    out[index] = str(value)
-
+            self._SetValuesFromList(values)
         else:
             raise TypeError(
                 f"Supplied argument must be Row, dict or list, not {type(values)}",
@@ -599,6 +665,30 @@ class TextTable:
     # pylint: enable=W0622
     # pylint: enable=invalid-name
 
+    def _ExtendByKeys(
+        self,
+        table: "TextTable",
+        keys: Iterable[Any],
+        extend_with: list[Any],
+    ) -> None:
+        """Copy ``extend_with`` columns from ``table`` matched on ``keys``."""
+        # google/textfsm#161: index the other table by key once (first match
+        # wins, as before) instead of scanning it for every row. List and dict
+        # values are frozen into tuples so they can be dictionary keys.
+        key_cols = tuple(keys)
+        key_index: dict[tuple[Any, ...], Row] = {}
+        for row2 in table:
+            key = tuple(_freeze(row2[k]) for k in key_cols)
+            if key not in key_index:
+                key_index[key] = row2
+
+        for row1 in self:
+            row2 = key_index.get(tuple(_freeze(row1[k]) for k in key_cols))
+            if row2 is None:
+                continue
+            for column in extend_with:
+                row1[column] = row2[column]
+
     def extend(self, table: "TextTable", keys: Iterable[Any] | None = None) -> None:  # pylint: disable=invalid-name
         """Extends all rows in the texttable.
 
@@ -631,21 +721,7 @@ class TextTable:
                     row1[column] = row2[column]
             return
 
-        # google/textfsm#161: index the other table by key once (first match
-        # wins, as before) instead of scanning it for every row. List and dict
-        # values are frozen into tuples so they can be dictionary keys.
-        key_cols = tuple(keys)
-        key_index: dict[tuple[Any, ...], Row] = {}
-        for row2 in table:
-            key = tuple(_freeze(row2[k]) for k in key_cols)
-            if key not in key_index:
-                key_index[key] = row2
-
-        for row1 in self:
-            row2 = key_index.get(tuple(_freeze(row1[k]) for k in key_cols))
-            if row2 is not None:
-                for column in extend_with:
-                    row1[column] = row2[column]
+        self._ExtendByKeys(table, keys, extend_with)
 
     def Remove(self, row: int) -> None:
         """Removes a row from the table.
@@ -824,6 +900,114 @@ class TextTable:
 
         return result
 
+    def _ComputeColumnWidths(
+        self,
+        cols: list[Any],
+    ) -> tuple[dict[Any, int], dict[Any, int], int, list[Any]]:
+        """Compute padded largest/smallest widths, min width, and wrappable cols."""
+        # Largest is the biggest data entry in a column.
+        # Smallest is the same as above but with linewrap i.e. largest unbroken
+        # word in the data stream.
+        largest: dict[Any, int] = dict.fromkeys(cols, 0)
+        smallest: dict[Any, int] = dict.fromkeys(cols, 0)
+
+        # Find the largest and smallest values. Include Title line in equation.
+        # pylint: disable=E1103
+        for row in self._table:
+            for key, value in row.items():
+                if key not in largest:
+                    continue
+                if isinstance(value, list):
+                    value = ", ".join(value)
+                value = terminal.StripAnsiText(value)
+                largest[key] = max(len(value), largest[key])
+                smallest[key] = max(self._SmallestColSize(value), smallest[key])
+        # pylint: enable=E1103
+
+        min_total_width = 0
+        multi_word: list[Any] = []
+        # Bump up the size of each column to include minimum pad (+2).
+        for key in cols:
+            largest[key] += 2
+            smallest[key] += 2
+            min_total_width += smallest[key]
+            if largest[key] != smallest[key]:
+                multi_word.append(key)
+
+        return largest, smallest, min_total_width, multi_word
+
+    def _FormatHeaderBlock(
+        self,
+        cols: list[Any],
+        smallest: dict[Any, int],
+        color: bool,
+    ) -> tuple[str, int]:
+        """Format the table header and double-line rule; return (header, total_width)."""
+        total_width = 0
+        row_count = 0
+        result_dict: dict[Any, list[str]] = {}
+        for key in cols:
+            result_dict[key] = self._TextJustify(key, smallest[key])
+            row_count = max(row_count, len(result_dict[key]))
+            total_width += smallest[key]
+
+        header_list = _AssembleWrappedLines(cols, result_dict, smallest, row_count)
+        header = "".join(header_list) + "=" * total_width
+        if color and self._Header().color is not None:
+            header = terminal.AnsiText(header, command_list=self._Header().color)
+        return header, total_width
+
+    def _FormatBodyRow(
+        self,
+        row: Row,
+        cols: list[Any],
+        smallest: dict[Any, int],
+        color: bool,
+    ) -> tuple[list[str], int]:
+        """Format a single body row; return (chunks, wrapped_line_count)."""
+        result_dict: dict[Any, list[str]] = {}
+        row_count = 0
+        for key, value in row.items():
+            if key not in smallest:
+                continue
+            if isinstance(value, list):
+                value = ", ".join(value)
+            result_dict[key] = self._TextJustify(value, smallest[key])
+            row_count = max(row_count, len(result_dict[key]))
+
+        row_str = "".join(_AssembleWrappedLines(cols, result_dict, smallest, row_count))
+        if color and row.color is not None:
+            return [terminal.AnsiText(row_str[:-1], command_list=row.color), "\n"], row_count
+        return [row_str], row_count
+
+    def _FormatBodyBlock(
+        self,
+        cols: list[Any],
+        smallest: dict[Any, int],
+        total_width: int,
+        ml_delimiter: bool,
+        color: bool,
+    ) -> str:
+        """Format all body rows with optional multi-line delimiters."""
+        body_list: list[str] = []
+        # We separate multi line rows with a single line delimiter.
+        prev_multi_line = False
+        # Unless it is the first line in which there is already the header line.
+        first_line = True
+        for row in self:
+            chunks, row_count = self._FormatBodyRow(row, cols, smallest, color)
+            if row_count > 1:
+                prev_multi_line = True
+            # If current or prior line was multi-line then include delimiter.
+            if not first_line and prev_multi_line and ml_delimiter:
+                body_list.append("-" * total_width + "\n")
+                if row_count == 1:
+                    # Our current line was not wrapped, so clear flag.
+                    prev_multi_line = False
+            body_list.extend(chunks)
+            first_line = False
+        return "".join(body_list)
+
     def FormattedTable(
         self,
         width: int = 80,
@@ -851,53 +1035,10 @@ class TextTable:
         Raises:
           TableError: Width too narrow to display table.
         """
+        header_values = self._Header().values
+        cols = header_values if not columns else [col for col in header_values if col in columns]
 
-        def _FilteredCols() -> list[Any]:
-            """Returns list of column names to display."""
-            if not columns:
-                return self._Header().values
-            return [col for col in self._Header().values if col in columns]
-
-        # Largest is the biggest data entry in a column.
-        largest = {}
-        # Smallest is the same as above but with linewrap i.e. largest unbroken
-        # word in the data stream.
-        smallest = {}
-        # largest == smallest for a column with a single word of data.
-        # Initialise largest and smallest for all columns.
-        for key in _FilteredCols():
-            largest[key] = 0
-            smallest[key] = 0
-
-        # Find the largest and smallest values.
-        # Include Title line in equation.
-        # pylint: disable=E1103
-        for row in self._table:
-            for key, value in row.items():
-                if key not in _FilteredCols():
-                    continue
-                # Convert lists into a string.
-                if isinstance(value, list):
-                    value = ", ".join(value)
-                value = terminal.StripAnsiText(value)
-                largest[key] = max(len(value), largest[key])
-                smallest[key] = max(self._SmallestColSize(value), smallest[key])
-        # pylint: enable=E1103
-
-        min_total_width = 0
-        multi_word = []
-        # Bump up the size of each column to include minimum pad.
-        # Find all columns that can be wrapped (multi-line).
-        # And the minimum width needed to display all columns (even if wrapped).
-        for key in _FilteredCols():
-            # Each column is bracketed by a space on both sides.
-            # So increase size required accordingly.
-            largest[key] += 2
-            smallest[key] += 2
-            min_total_width += smallest[key]
-            # If column contains data that 'could' be split over multiple lines.
-            if largest[key] != smallest[key]:
-                multi_word.append(key)
+        largest, smallest, min_total_width, multi_word = self._ComputeColumnWidths(cols)
 
         # Check if we have enough space to display the table.
         if min_total_width > width and not force_display:
@@ -905,125 +1046,15 @@ class TextTable:
 
         # We have some columns that may need wrapping over several lines.
         if multi_word:
-            # Find how much space is left over for the wrapped columns to use.
-            # Also find how much space we would need if they were not wrapped.
-            # These are 'spare_width' and 'desired_width' respectively.
-            desired_width = 0
-            spare_width = width - min_total_width
-            for key in multi_word:
-                spare_width += smallest[key]
-                desired_width += largest[key]
+            _ScaleWrappedColumns(largest, smallest, multi_word, width, min_total_width)
 
-            # Scale up the space we give each wrapped column.
-            # Proportional to its size relative to 'desired_width' for all columns.
-            # Rinse and repeat if we changed the wrap list in this iteration.
-            # Once done we will have a list of columns that definitely need wrapping.
-            done = False
-            while not done:
-                done = True
-                for key in multi_word:
-                    # If we scale past the desired width for this particular column,
-                    # then give it its desired width and remove it from the wrapped list.
-                    if largest[key] <= round(
-                        (largest[key] / float(desired_width)) * spare_width,
-                    ):
-                        smallest[key] = largest[key]
-                        multi_word.remove(key)
-                        spare_width -= smallest[key]
-                        desired_width -= largest[key]
-                        done = False
-                    # If we scale below the minimum width for this particular column,
-                    # then leave it at its minimum and remove it from the wrapped list.
-                    elif smallest[key] >= round(
-                        (largest[key] / float(desired_width)) * spare_width,
-                    ):
-                        multi_word.remove(key)
-                        spare_width -= smallest[key]
-                        desired_width -= largest[key]
-                        done = False
+        header, total_width = self._FormatHeaderBlock(cols, smallest, color)
+        body = self._FormatBodyBlock(cols, smallest, total_width, ml_delimiter, color)
 
-            # Repeat the scaling algorithm with the final wrap list.
-            # This time we assign the extra column space by increasing 'smallest'.
-            for key in multi_word:
-                smallest[key] = round((largest[key] / float(desired_width)) * spare_width)
-
-        total_width = 0
-        row_count = 0
-        result_dict = {}
-        # Format the header lines and add to result_dict.
-        # Find what the total width will be and use this for the ruled lines.
-        # Find how many rows are needed for the most wrapped line (row_count).
-        for key in _FilteredCols():
-            result_dict[key] = self._TextJustify(key, smallest[key])
-            row_count = max(row_count, len(result_dict[key]))
-            total_width += smallest[key]
-
-        # Store header in header_list, working down the wrapped rows.
-        header_list = []
-        for row_idx in range(row_count):
-            for key in _FilteredCols():
-                try:
-                    header_list.append(result_dict[key][row_idx])
-                except IndexError:
-                    # If no value than use whitespace of equal size.
-                    header_list.append(" " * smallest[key])
-            header_list.append("\n")
-
-        # Format and store the body lines
-        result_dict = {}
-        body_list = []
-        # We separate multi line rows with a single line delimiter.
-        prev_muli_line = False
-        # Unless it is the first line in which there is already the header line.
-        first_line = True
-        for row in self:
-            row_count = 0
-            for key, value in row.items():
-                if key not in _FilteredCols():
-                    continue
-                # Convert field contents to a string.
-                if isinstance(value, list):
-                    value = ", ".join(value)
-                # Store results in result_dict and take note of wrapped line count.
-                result_dict[key] = self._TextJustify(value, smallest[key])
-                row_count = max(row_count, len(result_dict[key]))
-
-            if row_count > 1:
-                prev_muli_line = True
-            # If current or prior line was multi-line then include delimiter.
-            if not first_line and prev_muli_line and ml_delimiter:
-                body_list.append("-" * total_width + "\n")
-                if row_count == 1:
-                    # Our current line was not wrapped, so clear flag.
-                    prev_muli_line = False
-
-            row_list = []
-            for row_idx in range(row_count):
-                for key in _FilteredCols():
-                    try:
-                        row_list.append(result_dict[key][row_idx])
-                    except IndexError:
-                        # If no value than use whitespace of equal size.
-                        row_list.append(" " * smallest[key])
-                row_list.append("\n")
-
-            if color and row.color is not None:
-                body_list.append(
-                    terminal.AnsiText("".join(row_list)[:-1], command_list=row.color),
-                )
-                body_list.append("\n")
-            else:
-                body_list.append("".join(row_list))
-
-            first_line = False
-
-        header = "".join(header_list) + "=" * total_width
-        if color and self._Header().color is not None:
-            header = terminal.AnsiText(header, command_list=self._Header().color)
         # Add double line delimiter between header and main body.
         if display_header:
-            return f"{header}\n{''.join(body_list)}"
-        return "".join(body_list)
+            return f"{header}\n{body}"
+        return body
 
     def LabelValueTable(self, label_list: list[Any] | None = None) -> str:
         """Returns whole table as rows of name/value pairs.
@@ -1135,14 +1166,7 @@ class TextTable:
                 newrow._keys = parts[0].copy()
                 newrow._index = parts[1].copy()
                 newrow._values = [
-                    v
-                    if type(v) is str
-                    else (
-                        [x if type(x) is str else str(x) for x in v]
-                        if isinstance(v, (list, tuple))
-                        else str(v)
-                    )
-                    for v in new_values
+                    v if type(v) is str else _ConvertNonStrCell(v) for v in new_values
                 ]
                 newrow.row = len(self._table)
                 newrow.table = self
@@ -1179,6 +1203,39 @@ class TextTable:
             newrow[header] = value
         return newrow
 
+    def _ReadCsvHeader(self, buf: IO[Any], separator: str) -> int | None:
+        """Read and store the CSV header row; return its column count or None on EOF."""
+        line = buf.readline()
+        header_str = ""
+        while not header_str:
+            if not line:
+                return None
+            if not isinstance(line, str):
+                line = line.decode("utf-8")
+            # Remove comments.
+            header_str = line.split("#")[0].strip()
+            if not header_str:
+                line = buf.readline()
+
+        header_row = self.row_class()
+        header_list = header_str.split(separator)
+        for entry in header_list:
+            entry = entry.strip()
+            if entry in header_row:
+                raise TableError(f"Duplicate header entry {entry!r}.")
+            header_row[entry] = entry
+        header_row.row = 0
+        self._table[0] = header_row
+        return len(header_list)
+
+    def _BuildNumericHeader(self, header_length: int) -> None:
+        """Initialise a 0..header_length-1 header row for headerless CSV data."""
+        header_row = self.row_class()
+        for index in range(header_length):
+            header_row[index] = index
+        header_row.row = 0
+        self._table[0] = header_row
+
     def CsvToTable(self, buf: IO[Any], header: bool = True, separator: str = ",") -> int:
         """Parses buffer into tabular format.
 
@@ -1198,32 +1255,12 @@ class TextTable:
         """
         self.Reset()
 
-        header_row = self.row_class()
         header_length = 0
         if header:
-            line = buf.readline()
-            header_str = ""
-            while not header_str:
-                if not line:
-                    return self.size
-                if not isinstance(line, str):
-                    line = line.decode("utf-8")
-                # Remove comments.
-                header_str = line.split("#")[0].strip()
-                if not header_str:
-                    line = buf.readline()
-
-            header_list = header_str.split(separator)
-            header_length = len(header_list)
-
-            for entry in header_list:
-                entry = entry.strip()
-                if entry in header_row:
-                    raise TableError(f"Duplicate header entry {entry!r}.")
-
-                header_row[entry] = entry
-            header_row.row = 0
-            self._table[0] = header_row
+            parsed_len = self._ReadCsvHeader(buf, separator)
+            if parsed_len is None:
+                return self.size
+            header_length = parsed_len
 
         # xreadlines would be better but not supported by StringIO for testing.
         for line in buf:
@@ -1233,18 +1270,13 @@ class TextTable:
             if line.startswith("#"):
                 continue
 
-            lst = line.split(separator)
-            lst = [cell.strip() for cell in lst]
+            lst = [cell.strip() for cell in line.split(separator)]
             if header and len(lst) != header_length:
                 # Silently drop illegal line entries
                 continue
             if not header:
-                header_row = self.row_class()
                 header_length = len(lst)
-                for index in range(header_length):
-                    header_row[index] = index
-                header_row.row = 0
-                self._table[0] = header_row
+                self._BuildNumericHeader(header_length)
                 header = True
 
             new_row = self.NewRow()

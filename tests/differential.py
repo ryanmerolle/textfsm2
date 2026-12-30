@@ -134,17 +134,18 @@ def known_divergence(template):
       parenthesis and raised TextFSMTemplateError.
     """
     for line in template.split("\n"):
-        if line.startswith("Value "):
-            tokens = line.split(" ")
-            has_options = len(tokens) > 3 and not tokens[2].startswith("(")
-            name = tokens[2] if has_options else (tokens[1] if len(tokens) > 1 else "")
-            if "\\" in name:
-                return True
-            regex = " ".join(tokens[3:] if has_options else tokens[2:])
-            body = regex[:-1]
-            backslashes = len(body) - len(body.rstrip("\\"))
-            if regex.endswith(")") and backslashes and backslashes % 2 == 0:
-                return True
+        if not line.startswith("Value "):
+            continue
+        tokens = line.split(" ")
+        has_options = len(tokens) > 3 and not tokens[2].startswith("(")
+        name = tokens[2] if has_options else (tokens[1] if len(tokens) > 1 else "")
+        if "\\" in name:
+            return True
+        regex = " ".join(tokens[3:] if has_options else tokens[2:])
+        body = regex[:-1]
+        backslashes = len(body) - len(body.rstrip("\\"))
+        if regex.endswith(")") and backslashes and backslashes % 2 == 0:
+            return True
     return False
 
 

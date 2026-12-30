@@ -388,30 +388,16 @@ def warn_if_busy() -> None:
         )
 
 
-def measure_perf(
+def _build_perf_venvs(
     *,
     base_src: Path | None,
     head_src: Path,
     upstream_spec: str | None,
-    rounds: int,
-    free_threaded: bool = True,
-) -> dict[str, Any]:
-    """Median ntc-templates timings of release builds, interleaved.
-
-    Builds head (and base) for the standard interpreter and, with
-    `free_threaded`, for its free-threaded build (3.15 and 3.15t).
-    """
-    if not NTC_READY:
-        msg = f"needs the ntc-templates submodule at {NTC} (run `make refs`)"
-        raise FileNotFoundError(msg)
-    warn_if_busy()
-    # One target dir for every release build, so dependencies compile once.
-    env = dict(os.environ)
-    env["CARGO_TARGET_DIR"] = str(WORK / "target-release")
-
-    ft = _ft_spec()
-    venvs: dict[str, Path] = {}
-    venvs["head"] = _perf_venv("head", src=head_src, env=env)
+    free_threaded: bool,
+    ft: str,
+    env: dict[str, str],
+) -> dict[str, Path]:
+    venvs: dict[str, Path] = {"head": _perf_venv("head", src=head_src, env=env)}
     if base_src is not None:
         venvs["base"] = _perf_venv("base", src=base_src, env=env)
     if free_threaded:
@@ -420,7 +406,19 @@ def measure_perf(
             venvs["base_ft"] = _perf_venv("base-ft", spec=ft, src=base_src, env=env)
     if upstream_spec:
         venvs["upstream"] = _perf_venv("upstream", pip=upstream_spec)
+    return venvs
 
+
+def _run_perf_rounds(
+    venvs: dict[str, Path],
+    rounds: int,
+    ft: str,
+) -> tuple[
+    dict[str, dict[str, list[float]]],
+    dict[str, dict[str, list[float]]],
+    dict[str, dict[str, list[float]]],
+    dict[str, dict[str, Any]],
+]:
     samples: dict[str, dict[str, list[float]]] = {
         w: {impl: [] for impl in venvs} for w in NTC_WORKLOADS
     }
@@ -449,6 +447,40 @@ def measure_perf(
                     cpu[workload][impl].append(float(result["cpu_s"]))
                 if data.get("peak_rss_bytes"):
                     rss[workload][impl].append(float(data["peak_rss_bytes"]))
+    return samples, cpu, rss, info
+
+
+def measure_perf(
+    *,
+    base_src: Path | None,
+    head_src: Path,
+    upstream_spec: str | None,
+    rounds: int,
+    free_threaded: bool = True,
+) -> dict[str, Any]:
+    """Median ntc-templates timings of release builds, interleaved.
+
+    Builds head (and base) for the standard interpreter and, with
+    `free_threaded`, for its free-threaded build (3.15 and 3.15t).
+    """
+    if not NTC_READY:
+        msg = f"needs the ntc-templates submodule at {NTC} (run `make refs`)"
+        raise FileNotFoundError(msg)
+    warn_if_busy()
+    # One target dir for every release build, so dependencies compile once.
+    env = dict(os.environ)
+    env["CARGO_TARGET_DIR"] = str(WORK / "target-release")
+
+    ft = _ft_spec()
+    venvs = _build_perf_venvs(
+        base_src=base_src,
+        head_src=head_src,
+        upstream_spec=upstream_spec,
+        free_threaded=free_threaded,
+        ft=ft,
+        env=env,
+    )
+    samples, cpu, rss, info = _run_perf_rounds(venvs, rounds, ft)
 
     return {
         "python_version": info["head"]["python_version"],
@@ -691,6 +723,96 @@ def _fmt_ratio(other: float | None, head: float | None, word: str) -> str:
     return f"{head / other:.2f}× {word}"
 
 
+def _resource_header(
+    title: str,
+    *,
+    base_label: str,
+    head_label: str,
+    std: str,
+    has_base: bool,
+    has_up: bool,
+    has_ft: bool,
+) -> list[str]:
+    cols = [title]
+    if has_base:
+        cols.append(base_label)
+    cols.append(head_label)
+    if has_base:
+        cols.append("Change")
+    if has_up:
+        cols.append("vs textfsm")
+    if has_ft:
+        cols.append(f"{std}t vs {std}")
+    return [
+        "| " + " | ".join(cols) + " |",
+        "|---|" + "---:|" * (len(cols) - 1),
+    ]
+
+
+def _resource_row(
+    wid: str,
+    vals: dict[str, float | None],
+    fmt: Callable[[float | None], str],
+    *,
+    std: str,
+    has_base: bool,
+    has_up: bool,
+    has_ft: bool,
+) -> str:
+    head = vals.get("head")
+    row = [NTC_WORKLOADS[wid]]
+    if has_base:
+        row.append(fmt(vals.get("base")))
+    row.append(fmt(head))
+    if has_base:
+        base = vals.get("base")
+        row.append(_fmt_change(base, head) if base and head else "—")
+    if has_up:
+        row.append(_fmt_ratio(vals.get("upstream"), head, "textfsm"))
+    if has_ft:
+        row.append(_fmt_ratio(head, vals.get("head_ft"), std))
+    return "| " + " | ".join(row) + " |"
+
+
+def _render_resource_table(
+    res: dict[str, dict[str, dict[str, float | None]]],
+    wids: list[str],
+    key: str,
+    title: str,
+    fmt: Callable[[float | None], str],
+    *,
+    base_label: str,
+    head_label: str,
+    std: str,
+    has_base: bool,
+    has_up: bool,
+    has_ft: bool,
+) -> list[str]:
+    lines = _resource_header(
+        title,
+        base_label=base_label,
+        head_label=head_label,
+        std=std,
+        has_base=has_base,
+        has_up=has_up,
+        has_ft=has_ft,
+    )
+    for wid in wids:
+        vals = {impl: res[wid][impl][key] for impl in res[wid]}
+        lines.append(
+            _resource_row(
+                wid,
+                vals,
+                fmt,
+                std=std,
+                has_base=has_base,
+                has_up=has_up,
+                has_ft=has_ft,
+            ),
+        )
+    return lines
+
+
 def _render_resources(
     perf: dict[str, Any],
     base_label: str,
@@ -704,39 +826,14 @@ def _render_resources(
     has_up = "upstream" in first
     has_ft = "head_ft" in first
     std = ".".join(perf["python_version"].split(".")[:2])
-
-    def table(key: str, title: str, fmt: Callable[[float | None], str]) -> list[str]:
-        cols = [title]
-        if has_base:
-            cols.append(base_label)
-        cols.append(head_label)
-        if has_base:
-            cols.append("Change")
-        if has_up:
-            cols.append("vs textfsm")
-        if has_ft:
-            cols.append(f"{std}t vs {std}")
-        lines = [
-            "| " + " | ".join(cols) + " |",
-            "|---|" + "---:|" * (len(cols) - 1),
-        ]
-        for wid in wids:
-            vals = {impl: res[wid][impl][key] for impl in res[wid]}
-            head = vals.get("head")
-            row = [NTC_WORKLOADS[wid]]
-            if has_base:
-                row.append(fmt(vals.get("base")))
-            row.append(fmt(head))
-            if has_base:
-                base = vals.get("base")
-                row.append(_fmt_change(base, head) if base and head else "—")
-            if has_up:
-                row.append(_fmt_ratio(vals.get("upstream"), head, "textfsm"))
-            if has_ft:
-                row.append(_fmt_ratio(head, vals.get("head_ft"), std))
-            lines.append("| " + " | ".join(row) + " |")
-        return lines
-
+    table_opts: dict[str, Any] = {
+        "base_label": base_label,
+        "head_label": head_label,
+        "std": std,
+        "has_base": has_base,
+        "has_up": has_up,
+        "has_ft": has_ft,
+    }
     return [
         "",
         f"{heading}# Resource usage",
@@ -747,9 +844,9 @@ def _render_resources(
             width=80,
         ),
         "",
-        *table("peak_rss_bytes", "Peak memory", _fmt_mb),
+        *_render_resource_table(res, wids, "peak_rss_bytes", "Peak memory", _fmt_mb, **table_opts),
         "",
-        *table("cpu_s", "CPU time", _fmt_cpu),
+        *_render_resource_table(res, wids, "cpu_s", "CPU time", _fmt_cpu, **table_opts),
     ]
 
 
