@@ -56,6 +56,9 @@ every release publishes the same comparison against textfsm in the
     >
   </picture>
 </p>
+
+*Parsing all 1,906 files in ntc-templates 9.4.0 (06fa3338) with `parse_output`
+(lower is better). Apple M1 Pro (macOS arm64), CPython 3.15.2, release build.*
 <!-- bench-chart:end -->
 
 - Verified against `google/textfsm`'s suite, all 7,810 tests in
@@ -78,13 +81,7 @@ every release publishes the same comparison against textfsm in the
 ## Install
 
 ```sh
-uv add textfsm2             # primary (or: uv pip install textfsm2)
-```
-
-Or with `pip`:
-
-```sh
-pip install textfsm2
+uv add textfsm2             # or, outside a uv project: uv pip install textfsm2
 ```
 
 `textfsm2` lives alongside `textfsm` in `site-packages`, so packages like
@@ -119,8 +116,9 @@ from ntc_templates.parse import parse_output  # runs on textfsm2
 ### CLI
 
 ```sh
-uvx textfsm2 template.textfsm input.txt
-uv run textfsm2 template.textfsm input.txt
+uvx textfsm2 template.textfsm input.txt         # no install needed
+uv run textfsm2 template.textfsm input.txt      # inside a uv project
+uv tool install textfsm2                        # put `textfsm2` on your PATH
 textfsm2 template.textfsm input.txt
 ```
 

@@ -1,14 +1,14 @@
 # pyrefly: type checker (https://pyrefly.org/en/docs/configuration/).
 project-includes = [
-    "**/*.py*",
-    "**/*.ipynb",
+  "**/*.py*",
+  "**/*.ipynb",
 ]
 project-excludes = [
-    "reference/**",              # reference checkouts (google/textfsm, ntc-templates)
-    "tests/upstream_textfsm/**", # vendored verbatim from google/textfsm
-    ".bench/**",
-    "target/**",
-    "**/.venv/**",
+  "reference/**",  # reference checkouts (google/textfsm, ntc-templates)
+  "tests/upstream_textfsm/**",  # vendored verbatim from google/textfsm
+  ".bench/**",
+  "target/**",
+  "**/.venv/**",
 ]
 # python/: the package sources; tests/: test modules import each other;
 # scripts/: release.py imports impact.py; scripts/bench/: workload.py helpers;

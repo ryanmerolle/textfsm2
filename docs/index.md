@@ -19,10 +19,10 @@ hide:
 <div class="tf-hero__copy">
 <h1 id="tf-hero-title">TextFSM, with a Rust core.</h1>
 <p class="tf-hero__lede">TextFSM2 is a drop-in replacement for Google's TextFSM: the same API, the same output and the same exceptions, parsed much faster. It installs as <code>textfsm2</code>, next to <code>textfsm</code> rather than instead of it, so ntc-templates and netmiko keep installing normally.</p>
-<p class="tf-command-label">Install from PyPI</p>
+<p class="tf-command-label">Install with uv</p>
 <div class="tf-install" aria-label="Install command">
-<code>pip install textfsm2</code>
-<button type="button" class="tf-copy" data-tf-copy="pip install textfsm2" aria-label="Copy install command">Copy</button>
+<code>uv add textfsm2</code>
+<button type="button" class="tf-copy" data-tf-copy="uv add textfsm2" aria-label="Copy install command">Copy</button>
 <span class="tf-copy-status" aria-live="polite"></span>
 </div>
 <div class="tf-actions" aria-label="Get started">
@@ -81,6 +81,9 @@ hide:
 <!-- bench-chart:start -->
 ![ntc-templates 9.4.0 (06fa3338) parse_output (1,906 files): textfsm2 vs textfsm](assets/benchmark-ntc-light.svg#only-light)
 ![ntc-templates 9.4.0 (06fa3338) parse_output (1,906 files): textfsm2 vs textfsm](assets/benchmark-ntc-dark.svg#only-dark)
+
+*Parsing all 1,906 files in ntc-templates 9.4.0 (06fa3338) with `parse_output`
+(lower is better). Apple M1 Pro (macOS arm64), CPython 3.15.2, release build.*
 <!-- bench-chart:end -->
 
 <!-- bench-summary:start -->
