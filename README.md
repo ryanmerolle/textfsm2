@@ -126,8 +126,8 @@ textfsm2 template.textfsm input.txt
 
 - **Hosted docs:**
   [ryanmerolle.github.io/textfsm2](https://ryanmerolle.github.io/textfsm2/)
-  (Quickstart, Migration & `CliTable` guide, Template Syntax, API & Cache
-  Reference, and Architecture)
+  (quickstart, migration and `CliTable`, template syntax, API and settings,
+  compatibility, and how it works)
 - **Upstream reference:** [google/textfsm](https://github.com/google/textfsm) ·
   [TextFSM Wiki](https://github.com/google/textfsm/wiki)
 

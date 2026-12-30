@@ -2,7 +2,7 @@
 render_macros: true
 ---
 
-# API, CLI, and environment reference
+# API, CLI, and environment
 
 Reference for `textfsm2` exports, CLI entrypoints, runtime cache controls,
 and environment variables. For the full upstream API, see

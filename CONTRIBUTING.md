@@ -127,14 +127,17 @@ The published numbers, charts, and tables are refreshed at release time
 
 ## Write documentation
 
-Docs live in `docs/`, are built with [Zensical](https://zensical.org)
-(`zensical.toml`), and follow the [Diátaxis](https://diataxis.fr/) layout.
-Each section has an `index.md` that introduces its pages:
+Docs live in `docs/` and are built with [Zensical](https://zensical.org)
+(`zensical.toml`). The top navbar groups pages by what the reader is doing:
 
-- `tutorials/` teach by doing.
-- `how-to/` solve a specific task.
-- `reference/` describes the API, CLI, and benchmarks.
-- `explanation/` covers design and trade-offs.
+- **Get started:** install TextFSM2, parse a first output, move from textfsm.
+- **Use:** the template syntax, API, CLI, and settings.
+- **Evaluate:** compatibility, benchmarks, and how it works.
+- **Project:** goals, contributing, and the security policy.
+
+To add a page, put it in `nav` and in `[project.plugins.llmstxt.sections]`, both
+in `zensical.toml`. The folders in `docs/` don't match the navbar, because
+moving a page would change its URL.
 
 Write each fact once. Pages that say what `README.md`, `CONTRIBUTING.md` or
 `SECURITY.md` already say include that file's marked section with a

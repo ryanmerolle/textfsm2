@@ -8,13 +8,6 @@ hide:
 
 <!-- rumdl-disable MD013 MD033 MD041 -->
 <div class="tf-home" markdown>
-<nav class="tf-home-nav" aria-label="Documentation sections">
-<a class="tf-home-nav__primary" href="tutorials/">Tutorials</a>
-<a href="how-to/">How-to guides</a>
-<a href="reference/">Reference</a>
-<a href="explanation/">Explanation</a>
-</nav>
-
 <section class="tf-hero" aria-labelledby="tf-hero-title">
 <div class="tf-hero__copy">
 <h1 id="tf-hero-title">TextFSM, with a Rust core.</h1>
@@ -56,8 +49,6 @@ hide:
 </div>
 </figure>
 </section>
-
-<p class="tf-strip"><strong>Same templates, same results.</strong> Every TextFSM template and <code>CliTable</code> index runs unchanged, and anything the Rust core cannot reproduce exactly falls back to textfsm's own Python code.</p>
 
 !!! warning "Experimental and heavily AI-assisted"
 
@@ -131,21 +122,8 @@ hide:
 <p><strong>Faster ETL</strong><span>Parsing stops being the slow step in network-automation pipelines: templates compile once into a shared cache and match in Rust.</span></p>
 <p><strong>Threads and free-threaded Python</strong><span>The parser releases the GIL, and on free-threaded Python (3.14t and later) it aims to be at least as fast as on standard Python.</span></p>
 <p><strong>Lean on resources</strong><span>Less CPU time per parse, so each worker in a pipeline handles more devices.</span></p>
-<p><strong>Exact by design</strong><span>Output, exceptions and error messages match textfsm, checked by upstream's suite, ntc-templates and differential fuzzing.</span></p>
+<p><strong>Exact by design</strong><span>Output, exceptions and error messages match textfsm, checked by upstream's suite, ntc-templates and differential fuzzing. Anything the Rust core cannot reproduce exactly falls back to textfsm's own Python code.</span></p>
 </div>
 </section>
 
-<nav class="tf-next" aria-label="Documentation map">
-<div>
-<h2>Find the right doc</h2>
-<p>These docs follow <a href="https://diataxis.fr">Diátaxis</a>: each section serves a distinct purpose so you can go straight to what you need.</p>
-<p class="tf-footer-meta">Licensed under the <a href="https://github.com/ryanmerolle/textfsm2/blob/main/LICENSE">Apache License 2.0</a>; the Python layer and algorithms derive from google/textfsm, Copyright 2010 Google Inc. See <a href="how-to/contribute/">Contribute</a>, <a href="https://github.com/ryanmerolle/textfsm2/blob/main/AGENTS.md">AGENTS.md</a>, and the <a href="reference/security/">Security policy</a>.</p>
-</div>
-<div class="tf-next__links">
-<a href="tutorials/"><strong>Tutorials</strong><span>Install TextFSM2, write a template and parse router output in five minutes.</span></a>
-<a href="how-to/"><strong>How-to guides</strong><span>Migrate from textfsm, run ntc-templates and netmiko on it, and tune the cache.</span></a>
-<a href="reference/"><strong>Reference</strong><span>Look up the API, the CLI, environment variables, template syntax and benchmarks.</span></a>
-<a href="explanation/"><strong>Explanation</strong><span>Understand the goals, the Rust core and where TextFSM2 follows textfsm's main branch or 2.1.1.</span></a>
-</div>
-</nav>
 </div>

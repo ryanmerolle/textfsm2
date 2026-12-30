@@ -1,0 +1,35 @@
+{#-
+  The top navbar: Zensical's own partials/tabs.html links each section to its first page;
+  this one opens a menu of the section's pages instead. The menus are native popovers, so
+  they open, close and take the keyboard without JavaScript (docs/javascripts/textfsm2.js
+  adds opening on hover). They list one level of pages, which is all that nav has. The url
+  filter reads the `page` variable, so no loop here may use that name.
+-#}
+<nav class="md-tabs" aria-label="{{ lang.t('tabs') }}" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      {% for section in nav.items %}
+        <li class="md-tabs__item{% if section.children %} tf-tab-dropdown{% endif %}{% if section.active %} md-tabs__item--active{% endif %}">
+          {% if section.children %}
+            {% set menu_id = "tf-tab-menu-" ~ loop.index %}
+            <button type="button" class="md-tabs__link tf-tab-trigger" popovertarget="{{ menu_id }}">
+              {{ section.title }}
+              <svg class="tf-tab-chevron" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+                <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+            <ul id="{{ menu_id }}" class="tf-tab-menu" popover="auto">
+              {% for entry in section.children %}
+                <li>
+                  <a href="{{ entry.url | url }}" class="tf-tab-menu__link"{% if entry.active %} aria-current="page"{% endif %}>{{ entry.title }}</a>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <a href="{{ section.url | url }}" class="md-tabs__link"{% if section.active %} aria-current="page"{% endif %}>{{ section.title }}</a>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
+</nav>

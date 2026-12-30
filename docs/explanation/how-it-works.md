@@ -4,17 +4,18 @@
 compiled Rust while delegating back to Python whenever behaviour depends on
 user-supplied Python code.
 
-```text
-textfsm2 (Python)                   textfsm2._core (Rust)
-─────────────────────────────────────   ─────────────────────────────────────────
-TextFSM(template) ── lines ──────────▶  compile_template: port of _Parse/_ValidateFSM,
-                                        same errors and line numbers; regex validity
-                                        decided by CPython's re; cached per template
-fsm.ParseText(text) ─────────────────▶  Machine.run: port of ParseText/_CheckLine/
-                                        _AppendRecord and the option hooks, GIL released
-fsm.values / fsm.states / ...           built lazily from the compiled program (and the
-                                        runtime state synced both ways) on first access
-```
+![Python calls on the left, the Rust core on the right, and the Python fallback below](../assets/how-it-works-light.svg#only-light)
+![Python calls on the left, the Rust core on the right, and the Python fallback below](../assets/how-it-works-dark.svg#only-dark)
+
+- **`TextFSM(template)`** passes the template's lines to `compile_template`, a
+  port of `_Parse` and `_ValidateFSM` that raises the same errors with the same
+  line numbers. CPython's `re` decides whether a regex is valid, and compiled
+  templates are cached.
+- **`fsm.ParseText(text)`** calls `Machine.run`, a port of `ParseText`,
+  `_CheckLine`, `_AppendRecord` and the option hooks that runs with the GIL
+  released.
+- **`fsm.values`, `fsm.states` and the other attributes** are built from the
+  compiled program on first access, and the runtime state is synced both ways.
 
 ## Exactness first
 
