@@ -9,17 +9,15 @@ If you are new to TextFSM templates, see the
 
 ## 1. Install `textfsm2`
 
-Add `textfsm2` to your project with `uv`:
+Create a project for this tutorial and add `textfsm2` to it with `uv`:
 
 ```sh
+uv init textfsm2-quickstart
+cd textfsm2-quickstart
 uv add textfsm2
 ```
 
-Or with `pip`:
-
-```sh
-pip install textfsm2
-```
+In a project you already have, `uv add textfsm2` is all you need.
 
 ## 2. Create a template and sample input
 
@@ -53,8 +51,8 @@ Interface eth1
 
 ## 3. Parse the text in Python
 
-Import `textfsm2 as textfsm` and pass the template and input text to
-`TextFSM`:
+Save this script as `parse.py`. It imports `textfsm2 as textfsm` and passes
+the template and input text to `TextFSM`:
 
 ```python
 import textfsm2 as textfsm
@@ -72,7 +70,12 @@ fsm.Reset()
 print(fsm.ParseTextToDicts(raw))
 ```
 
-Run the script and confirm it prints structured rows and dicts:
+Run it in the project's environment and confirm it prints structured rows and
+dicts:
+
+```sh
+uv run parse.py
+```
 
 ```text
 ['Vrf', 'Interface', 'Addr']

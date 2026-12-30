@@ -33,10 +33,10 @@ yanked = "deny"
 [licenses]
 allow = [
   "Apache-2.0",
-  "Apache-2.0 WITH LLVM-exception", # target-lexicon (via pyo3-build-config)
+  "Apache-2.0 WITH LLVM-exception",  # target-lexicon (via pyo3-build-config)
   "MIT",
-  "Unicode-3.0", # unicode-ident: Unicode character data
-  "Unlicense", # aho-corasick and memchr (also MIT)
+  "Unicode-3.0",  # unicode-ident: Unicode character data
+  "Unlicense",  # aho-corasick and memchr (also MIT)
 ]
 # Fail on allowed licenses no dependency uses any more, so the list stays
 # accurate.

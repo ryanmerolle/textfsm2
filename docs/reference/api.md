@@ -26,7 +26,8 @@ and environment variables. For the full upstream API, see
 
 ## Command-line interface (`textfsm2`)
 
-Invoke the CLI with `uvx`, `uv run`, or directly from an installed environment:
+Invoke the CLI with `uvx`, `uv run`, or directly once it is installed (with
+`uv tool install textfsm2` for your PATH, or in the active environment):
 
 ```sh
 uvx textfsm2 [--help] template [input_file [output_file]]

@@ -2,24 +2,24 @@
 line-length = 100
 # Applies to both `ruff check` and `ruff format`.
 extend-exclude = [
-    "./reference",            # reference checkouts (google/textfsm, ntc-templates)
-    "tests/upstream_textfsm", # vendored verbatim from google/textfsm
-    "./.bench",               # benchmark venvs and worktrees
+  "./reference",  # reference checkouts (google/textfsm, ntc-templates)
+  "tests/upstream_textfsm",  # vendored verbatim from google/textfsm
+  "./.bench",  # benchmark venvs and worktrees
 ]
 
 [lint]
 extend-select = [
-    "ANN",  # flake8-annotations
-    "C4",   # flake8-comprehensions
-    "D1",   # pydocstyle: require docstrings on all public modules, classes, and functions
-    "E501", # line too long
-    "I",    # isort
-    "PIE",  # flake8-pie
-    "PTH",  # flake8-use-pathlib
-    "RET",  # flake8-return
-    "RUF",  # Ruff-specific rules
-    "SIM",  # flake8-simplify
-    "UP",   # pyupgrade
+  "ANN",  # flake8-annotations
+  "C4",  # flake8-comprehensions
+  "D1",  # pydocstyle: require docstrings on all public modules, classes, and functions
+  "E501",  # line too long
+  "I",  # isort
+  "PIE",  # flake8-pie
+  "PTH",  # flake8-use-pathlib
+  "RET",  # flake8-return
+  "RUF",  # Ruff-specific rules
+  "SIM",  # flake8-simplify
+  "UP",  # pyupgrade
 ]
 
 # Deliberate characters in the benchmark reports: ratios ("8.3×") and ranges.
@@ -30,13 +30,13 @@ convention = "google"
 
 [lint.per-file-ignores]
 "python/textfsm2/{__init__,clitable,parser,terminal,texttable}.py" = [
-    "ANN401", # table cells and FSM values are dynamic (str, list, compiled regex)
-    "PTH",  # pathlib normalises paths: messages and CliTable.INDEX keys must match textfsm
-    "SIM115",
-    "TRY004",
-    "UP031",
-    "PLR2004",
-    "RUF001"
+  "ANN401",  # table cells and FSM values are dynamic (str, list, compiled regex)
+  "PTH",  # pathlib normalises paths: messages and CliTable.INDEX keys must match textfsm
+  "SIM115",
+  "TRY004",
+  "UP031",
+  "PLR2004",
+  "RUF001"
 ]
 
 "scripts/**" = ["D1"]
@@ -44,9 +44,4 @@ convention = "google"
 
 "tests/differential.py" = ["PTH"]
 
-"tests/**" = [
-    "ANN",
-    "D1",
-    "PLR2004",
-    "RUF001"
-]
+"tests/**" = ["ANN", "D1", "PLR2004", "RUF001"]

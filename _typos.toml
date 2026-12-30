@@ -1,15 +1,15 @@
 [files]
 extend-exclude = [
-    # Reference checkouts.
-    "reference/**",
-    # Vendored verbatim from google/textfsm.
-    "tests/upstream_textfsm/**",
-    # Upstream-derived modules: keep their text identical to google/textfsm
-    # (some of it is program output, e.g. "Data mis-match!").
-    "python/textfsm2/clitable.py",
-    "python/textfsm2/parser.py",
-    "python/textfsm2/terminal.py",
-    "python/textfsm2/texttable.py",
+  # Reference checkouts.
+  "reference/**",
+  # Vendored verbatim from google/textfsm.
+  "tests/upstream_textfsm/**",
+  # Upstream-derived modules: keep their text identical to google/textfsm
+  # (some of it is program output, e.g. "Data mis-match!").
+  "python/textfsm2/clitable.py",
+  "python/textfsm2/parser.py",
+  "python/textfsm2/terminal.py",
+  "python/textfsm2/texttable.py",
 ]
 
 [default.extend-words]
