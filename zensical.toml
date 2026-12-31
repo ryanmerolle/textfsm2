@@ -48,12 +48,12 @@ nav = [
     { "Configure cache and compatibility" = "how-to/configuration.md" },
   ] },
   { "Evaluate" = [
+    { "Project status and what is next" = "explanation/status.md" },
     { "Compatibility" = "explanation/compatibility.md" },
     { "Benchmarks" = "reference/benchmarks.md" },
     { "How it works" = "explanation/how-it-works.md" },
   ] },
   { "Project" = [
-    { "Goals and what is next" = "explanation/goals.md" },
     { "Contribute to TextFSM2" = "how-to/contribute.md" },
     { "Security policy" = "reference/security.md" },
   ] },
@@ -177,7 +177,7 @@ results and the same exceptions, with a Rust core that parses much faster.
 
 [project.plugins.llmstxt.sections]
 "Get started" = [
-  { "index.md" = "What TextFSM2 is, installation, a first parse and the benchmark summary" },
+  { "index.md" = "What TextFSM2 is, why it exists, its goals, installation and the benchmark summary" },
   { "tutorials/quickstart.md" = "Write a template, parse router output in Python and check it from the CLI" },
   { "how-to/migration.md" = "Switch from textfsm, including alias_textfsm() for ntc-templates and netmiko" },
 ]
@@ -187,22 +187,23 @@ results and the same exceptions, with a Rust core that parses much faster.
   { "how-to/configuration.md" = "Size the compiled-template cache, keep textfsm 2.1.1's google/textfsm#151 behaviour, check templates in CI" },
 ]
 "Evaluate" = [
+  { "explanation/status.md" = "How far to trust TextFSM2 today: experimental and heavily AI-assisted; and what may come next" },
   { "explanation/compatibility.md" = "Where TextFSM2 follows textfsm main or 2.1.1, and free-threaded Python support" },
   { "reference/benchmarks.md" = "Speed, CPU time and memory against textfsm 2.1.1" },
   { "explanation/how-it-works.md" = "The Rust core and when it hands work back to Python" },
 ]
 "Project" = [
-  { "explanation/goals.md" = "What TextFSM2 is for and what may come next" },
   { "how-to/contribute.md" = "Set up a checkout, run the tests and benchmarks, write docs and open a pull request" },
   { "reference/security.md" = "Supported versions and private vulnerability reporting" },
 ]
 
-# The section index pages that the navbar replaced
+# The section index pages that the navbar replaced, and the goals, now on the landing page
 [project.plugins.redirects.redirect_maps]
 "tutorials/index.md" = "tutorials/quickstart.md"
 "how-to/index.md" = "how-to/migration.md"
 "reference/index.md" = "reference/api.md"
 "explanation/index.md" = "explanation/how-it-works.md"
+"explanation/goals.md" = "index.md#goals"
 
 # Jinja macros from scripts/docs_macros.py, only on pages with `render_macros: true`, so
 # braces in templates and included READMEs stay text. A macro error fails the build.

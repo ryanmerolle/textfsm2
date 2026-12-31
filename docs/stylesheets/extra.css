@@ -622,33 +622,48 @@ input {
   line-height: 1.55;
 }
 
-/* 2x2 grid of points */
-.tf-capability-list {
+/* The goals included from README.md: its numbered list as a 2x2 grid, then
+   the exactness rule that applies to all of them */
+.md-typeset .tf-goals h3 {
+  margin: 0 0 1rem;
+  color: var(--tf-ink);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.md-typeset .tf-home .tf-goals ol {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0 1.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.tf-capability-list p {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  margin: 0 !important;
+/* Beat Zensical's `[dir=ltr] .md-typeset ol li { margin-left: 1.25em }` */
+.md-typeset .tf-home .tf-goals ol > li {
+  margin: 0;
   padding: 1rem 0;
-  border-bottom: 1px solid var(--tf-border);
+  border-top: 1px solid var(--tf-border);
+  color: var(--tf-muted);
+  line-height: 1.55;
 }
 
-.tf-capability-list p:nth-child(-n + 2) {
-  padding-top: 0;
-}
-
-.tf-capability-list strong {
+.tf-goals li > strong {
+  display: block;
+  margin-bottom: 0.3rem;
   color: var(--tf-ink);
 }
 
-.tf-capability-list span {
-  color: var(--tf-muted);
-  line-height: 1.55;
+.md-typeset .tf-home .tf-goals ol + p {
+  margin: 0.5rem 0 0;
+  padding: 0.9rem 1.1rem;
+  border-inline-start: 3px solid var(--tf-accent);
+  border-radius: var(--tf-radius-sm);
+  background: var(--tf-surface);
+  line-height: 1.6;
 }
 
 /* Benchmark chart and summary on the homepage */
@@ -765,16 +780,12 @@ input {
     white-space: normal;
   }
 
-  .tf-capability-list {
+  .md-typeset .tf-home .tf-goals ol {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .md-typeset .tf-home .tf-bench ul {
     margin-inline-start: 0;
-  }
-
-  .tf-capability-list p:nth-child(2) {
-    padding-top: 1rem;
   }
 
   .md-typeset .tf-home ol.tf-flow > li {

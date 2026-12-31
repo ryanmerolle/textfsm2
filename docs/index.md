@@ -26,6 +26,7 @@ hide:
 <a href="how-to/migration/">Migrate from textfsm</a>
 <a href="reference/templates/">Template syntax</a>
 <a href="reference/benchmarks/">Benchmarks</a>
+<a href="explanation/status/">Project status</a>
 </div>
 </div>
 <figure class="tf-window">
@@ -50,18 +51,20 @@ hide:
 </figure>
 </section>
 
-!!! warning "Experimental and heavily AI-assisted"
+<section class="tf-section" aria-labelledby="tf-why-title" markdown>
+<div class="tf-section__intro" markdown>
+<h2 id="tf-why-title">Why TextFSM2</h2>
 
-    This is my first Python package with a Rust core, and most of that Rust
-    was written with AI coding assistants ("vibe-coded") while I was still
-    learning the language. I have applied the software engineering habits I
-    trust: upstream's test suite, every ntc-templates test, differential
-    fuzzing against textfsm, strict linting, and CI on every change. I have
-    polished it as far as I can, but no experienced Rust developer has
-    reviewed the core yet. Try it in your own pipelines before you depend on
-    it, keep `textfsm` as a fallback, and
-    [report](https://github.com/ryanmerolle/textfsm2/issues/new/choose)
-    anything that behaves differently from textfsm.
+--8<-- "README.md:why"
+
+</div>
+<div class="tf-goals" markdown>
+### Goals
+
+--8<-- "README.md:goals"
+
+</div>
+</section>
 
 <section class="tf-bench" aria-labelledby="tf-bench-title" markdown>
 <div class="tf-section__intro">
@@ -111,19 +114,6 @@ hide:
 <div><strong>The command line</strong><span>Check a template, or compare its parse with an expected table in CI, with the same command line as textfsm.</span></div>
 </li>
 </ol>
-</section>
-
-<section class="tf-section" aria-labelledby="tf-goals-title">
-<div class="tf-section__intro">
-<h2 id="tf-goals-title">Fast without giving up exactness</h2>
-<p>Every goal is measured on every pull request, and none of them may change what textfsm would return.</p>
-</div>
-<div class="tf-capability-list">
-<p><strong>Faster ETL</strong><span>Parsing stops being the slow step in network-automation pipelines: templates compile once into a shared cache and match in Rust.</span></p>
-<p><strong>Threads and free-threaded Python</strong><span>The parser releases the GIL, and on free-threaded Python (3.14t and later) it aims to be at least as fast as on standard Python.</span></p>
-<p><strong>Lean on resources</strong><span>Less CPU time per parse, so each worker in a pipeline handles more devices.</span></p>
-<p><strong>Exact by design</strong><span>Output, exceptions and error messages match textfsm, checked by upstream's suite, ntc-templates and differential fuzzing. Anything the Rust core cannot reproduce exactly falls back to textfsm's own Python code.</span></p>
-</div>
 </section>
 
 </div>
