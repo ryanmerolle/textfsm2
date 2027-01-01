@@ -47,7 +47,7 @@ regex-automata = { version = "0.4", default-features = false, features = [
     "unicode-perl",
     "unicode-case",
 ] }
-fancy-regex = "0.20"
+fancy-regex = "0.22"
 
 [profile.release]
 lto = "fat"
