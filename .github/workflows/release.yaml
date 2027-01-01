@@ -80,7 +80,7 @@ jobs:
         with:
           persist-credentials: false
       # No caches in the release workflow (cache poisoning).
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
       - run: uv sync --no-default-groups --group test
@@ -153,7 +153,7 @@ jobs:
       # (cp314t, cp315t). Linux builds run in the manylinux/musllinux
       # container, which ships these interpreters; macOS and Windows get
       # them from uv.
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         if: ${{ !matrix.manylinux }}
         with:
           enable-cache: false
@@ -226,7 +226,7 @@ jobs:
           pattern: wheel-*
           path: dist
           merge-multiple: true
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
       # Test the published artifact, not a source build: the venv holds only
@@ -273,7 +273,7 @@ jobs:
         with:
           name: sdist
           path: dist
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
       - name: Build and import from the sdist
